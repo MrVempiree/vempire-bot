@@ -1,10 +1,30 @@
 # Vempire Bot 🛡️
 
+[![CI](https://github.com/MrVempiree/vempire-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/MrVempiree/vempire-bot/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/MrVempiree/vempire-bot)](https://github.com/MrVempiree/vempire-bot/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-green.svg)](https://nodejs.org/)
+
 A security-first GitHub community helper by **Lavish Gangwar** ([@MrVempiree](https://github.com/MrVempiree)) — Cybersecurity Researcher.
 
 Vempire Bot welcomes contributors, triages issues, and — its main differentiator — gives every pull request a **deterministic security risk score with reasons**, without needing any AI service. It is assistive only: it comments and labels, and never approves, merges, closes, assigns, or edits code.
 
 > **Validation status (honest):** covered by an automated test suite with a mocked GitHub API, a local dry-run simulation, and green CI on Node 20/22. It is installed on its own repository. Treat the first live run on a new repository as a trial: start with `dryRun: true`.
+
+## Live proof
+
+- **CI green:** the badge above links to the live workflow runs on this repository (Node 20 and 22).
+- **Dogfooded:** Vempire Bot is installed on [its own repository](https://github.com/MrVempiree/vempire-bot) with the 30-minute sweep and safe fork-PR support enabled — see [`.github/workflows/vempire-bot.yml`](.github/workflows/vempire-bot.yml) and the [Actions tab](https://github.com/MrVempiree/vempire-bot/actions).
+- **Releases:** [v0.1.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.1.0) · [v0.2.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.2.0) · [v0.3.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.3.0)
+- **AI preset tested:** the maintainer live-tested the NVIDIA NIM preset (`qwen/qwen4-35b-a3b` via `https://integrate.api.nvidia.com/v1`) with a real API call before documenting it. No key is stored in this repository.
+
+## Adopters
+
+No external adopters are listed yet — this section will only ever name repositories that actually run Vempire Bot. Using it on your repository? Open a pull request adding your repo link here, or an issue saying how it went.
+
+## Roadmap
+
+Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 
 ## Features
 
