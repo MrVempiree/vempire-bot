@@ -22,6 +22,10 @@ inputs:
     description: Optional AI model name.
     required: false
     default: ""
+  ai-verifier-model:
+    description: Optional separate model for the AI review verification pass. Defaults to ai-model when empty.
+    required: false
+    default: ""
   ai-api-key:
     description: Optional AI API key. Pass it from secrets; it is never logged or commented.
     required: false
@@ -37,6 +41,7 @@ runs:
         VEMPIRE_DRY_RUN: ${{ inputs.dry-run }}
         VEMPIRE_AI_BASE_URL: ${{ inputs.ai-base-url }}
         VEMPIRE_AI_MODEL: ${{ inputs.ai-model }}
+        VEMPIRE_AI_VERIFIER_MODEL: ${{ inputs.ai-verifier-model }}
         VEMPIRE_AI_API_KEY: ${{ inputs.ai-api-key }}
       run: node "${{ github.action_path }}/src/index.js"
 branding:

@@ -26,7 +26,7 @@ GitHub event
 - **Deterministic first.** The security summary works with no AI configured. AI is an optional extra layer whose output must survive shape validation, a confidence threshold, changed-line verification, and a second verification pass — otherwise it is dropped and deterministic behaviour stands.
 - **Markers, not state.** Duplicate prevention uses hidden HTML-comment markers in the bot's own comments, so no database or external state is needed.
 - **Existing labels only.** The bot never creates labels; maintainers control their label set.
-- **Bounded everything.** Comment caps, inline caps, sweep caps, diff-size bound for AI, one AI retry maximum.
+- **Bounded everything.** Comment caps, inline caps, sweep caps, diff-size bound for AI, one AI retry maximum. List reads (PR files, comments, labels, open issues) follow Link-header pagination up to a 300-item hard cap and never follow a next link to another origin.
 - **Fail soft.** A failed label/comment lookup degrades to "skip that part" instead of crashing the whole run; config problems fall back to safe defaults with warnings.
 
 ## Testing

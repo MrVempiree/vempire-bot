@@ -39,6 +39,7 @@ const DEFAULT_CONFIG = Object.freeze({
   ai: Object.freeze({
     baseUrl: '',
     model: '',
+    verifierModel: '',
     apiKeyEnv: 'VEMPIRE_AI_API_KEY',
     timeoutMs: 20000,
   }),
@@ -109,6 +110,7 @@ function normalizeConfig(input) {
   const ai = {
     baseUrl: stringOr(rawAi.baseUrl, '', warnings, 'ai.baseUrl').trim(),
     model: stringOr(rawAi.model, '', warnings, 'ai.model').trim(),
+    verifierModel: stringOr(rawAi.verifierModel, '', warnings, 'ai.verifierModel').trim(),
     apiKeyEnv: stringOr(rawAi.apiKeyEnv, DEFAULT_CONFIG.ai.apiKeyEnv, warnings, 'ai.apiKeyEnv').trim() || DEFAULT_CONFIG.ai.apiKeyEnv,
     timeoutMs: Math.round(clampNumber(rawAi.timeoutMs, 1000, 120000, DEFAULT_CONFIG.ai.timeoutMs, warnings, 'ai.timeoutMs')),
   };
@@ -128,10 +130,19 @@ function normalizeConfig(input) {
   return { config, warnings };
 }
 
+// A model name is a short token with no whitespace (provider ids look like
+// "vendor/model-name"). Used for both the primary and verifier model.
+function isValidModelName(value) {
+  return typeof value === 'string'
+    && value.trim().length > 0
+    && value.trim().length <= 500
+    && !/\s/.test(value.trim());
+}
+
 function aiIsConfigured(config, env) {
   if (!config || !config.ai) return false;
   const key = env && env[config.ai.apiKeyEnv];
   return Boolean(config.ai.baseUrl && config.ai.model && typeof key === 'string' && key.length > 0);
 }
 
-module.exports = { DEFAULT_CONFIG, normalizeConfig, aiIsConfigured };
+module.exports = { DEFAULT_CONFIG, normalizeConfig, aiIsConfigured, isValidModelName };

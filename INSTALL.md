@@ -31,11 +31,22 @@ Label names are configurable in `.vempire.json`.
 
 ## 4. (Optional) Enable AI
 
-1. Add your provider key as a repository secret, for example `VEMPIRE_AI_API_KEY`.
-2. In the caller workflow, uncomment and set `ai-base-url` (HTTPS, OpenAI-compatible), `ai-model`, and `ai-api-key`.
+1. Store your provider key as a GitHub secret — never in code, config, or chat: repository **Settings → Secrets and variables → Actions → New repository secret**, name `VEMPIRE_AI_API_KEY`, value = your provider key. If a key is ever exposed anywhere, revoke/rotate it with the provider immediately.
+2. In the caller workflow, uncomment and set `ai-base-url` (HTTPS, OpenAI-compatible), `ai-model`, and `ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}`. Optionally set `ai-verifier-model` to a second model for the review verification pass (empty reuses `ai-model`).
 3. In `.vempire.json`, set `features.aiReview` and/or `features.aiIssue` to `true`.
 
 All three values plus the toggle are required; otherwise AI stays off.
+
+**NVIDIA NIM preset (Qwen):**
+
+```yaml
+ai-base-url: https://integrate.api.nvidia.com/v1
+ai-model: qwen/qwen3-coder-480b-a35b-instruct
+ai-verifier-model: qwen/qwen3-coder-480b-a35b-instruct
+ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
+```
+
+Any other OpenAI-compatible HTTPS provider works the same way — only the base URL and model names change.
 
 ## Fork pull requests
 

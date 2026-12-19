@@ -34,7 +34,7 @@ Vempire Bot welcomes contributors, triages issues, and — its main differentiat
 
 **Optional AI (off by default)**
 - Any OpenAI-compatible HTTPS endpoint; requires base URL **and** model **and** API key, otherwise AI is silently off
-- Issue summaries and PR review with a **second verification pass**
+- Issue summaries and PR review with a **second verification pass** — optionally on a separate verifier model (`ai-verifier-model`), so a different model challenges the first pass; empty reuses the primary model
 - Strict validation: response shape, confidence threshold, findings must point at real changed lines
 - Secret files are excluded and secret values redacted before anything is sent; diff size is bounded
 - At most one retry on 429/5xx/timeout; any failure falls back to the deterministic behaviour
@@ -46,7 +46,7 @@ Vempire Bot welcomes contributors, triages issues, and — its main differentiat
 - **Assistive only:** no approve / request-changes / merge / close / assign / source edits.
 - **Least privilege:** `contents: read`, `issues: write`, `pull-requests: write`, `actions: read`.
 - **Duplicate protection:** every comment carries a hidden marker; re-runs and new pushes (same SHA) do not re-post.
-- **Rate limits:** per-run comment cap, inline-finding cap, and sweep cap, all configurable.
+- **Rate limits:** per-run comment cap, inline-finding cap, and sweep cap, all configurable. PR files, comments, and labels are read with Link-header pagination up to a 300-item hard cap, so large PRs are not truncated at the first 100.
 - **Dry-run mode:** logs every intended comment/label without posting.
 
 ## Quick start
@@ -81,13 +81,24 @@ Unknown keys are ignored, invalid values fall back to safe defaults with a warni
     "bug": "bug", "docs": "documentation", "question": "question",
     "enhancement": "enhancement"
   },
-  "ai": { "baseUrl": "", "model": "", "apiKeyEnv": "VEMPIRE_AI_API_KEY", "timeoutMs": 20000 }
+  "ai": { "baseUrl": "", "model": "", "verifierModel": "", "apiKeyEnv": "VEMPIRE_AI_API_KEY", "timeoutMs": 20000 }
 }
 ```
 
 ### Enabling AI
 
-Set `features.aiReview` / `features.aiIssue` to `true` **and** provide all three of: `ai-base-url`, `ai-model`, and `ai-api-key` (from secrets) in the caller workflow. If any one is missing, AI stays off and the deterministic features keep working. Only HTTPS endpoints are accepted.
+Set `features.aiReview` / `features.aiIssue` to `true` **and** provide all three of: `ai-base-url`, `ai-model`, and `ai-api-key` (from secrets) in the caller workflow. If any one is missing, AI stays off and the deterministic features keep working. Only HTTPS endpoints are accepted. Optionally set `ai-verifier-model` to a second model for the verification pass (empty = reuse `ai-model`).
+
+**NVIDIA NIM preset (Qwen):** in the caller workflow, uncomment:
+
+```yaml
+ai-base-url: https://integrate.api.nvidia.com/v1
+ai-model: qwen/qwen3-coder-480b-a35b-instruct
+ai-verifier-model: qwen/qwen3-coder-480b-a35b-instruct
+ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
+```
+
+Store the key only as a GitHub secret: repository **Settings → Secrets and variables → Actions → New repository secret**, name `VEMPIRE_AI_API_KEY`, value = your provider key. **Never commit an API key to code or config, and never share it in chat, issues, or comments** — if a key is ever exposed, revoke/rotate it with the provider immediately. Any other OpenAI-compatible HTTPS provider works the same way.
 
 ## Permissions
 

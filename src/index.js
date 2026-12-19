@@ -6,7 +6,7 @@
 // VEMPIRE_DRY_RUN, plus optional AI settings via .vempire.json + env key.
 
 const fs = require('node:fs');
-const { normalizeConfig } = require('./config');
+const { normalizeConfig, isValidModelName } = require('./config');
 const { GitHubClient } = require('./github');
 const { AiClient } = require('./ai');
 const { VempireBot } = require('./bot');
@@ -43,6 +43,13 @@ async function main(env = process.env) {
   // AI settings may also come from the environment (action inputs).
   if (env.VEMPIRE_AI_BASE_URL) config.ai.baseUrl = env.VEMPIRE_AI_BASE_URL;
   if (env.VEMPIRE_AI_MODEL) config.ai.model = env.VEMPIRE_AI_MODEL;
+  if (env.VEMPIRE_AI_VERIFIER_MODEL) {
+    if (isValidModelName(env.VEMPIRE_AI_VERIFIER_MODEL)) {
+      config.ai.verifierModel = env.VEMPIRE_AI_VERIFIER_MODEL.trim();
+    } else {
+      console.log('[vempire-bot] verifier model name invalid; falling back to primary model');
+    }
+  }
   if (env.VEMPIRE_AI_BASE_URL && !/^https:\/\//i.test(config.ai.baseUrl)) {
     console.log('[vempire-bot] AI base URL must be https; AI disabled');
     config.ai.baseUrl = '';

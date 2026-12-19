@@ -8,7 +8,7 @@
 
 const { redactSecrets, isSecretFilePath } = require('./redact');
 const { parseAddedLines } = require('./diff');
-const { aiIsConfigured } = require('./config');
+const { aiIsConfigured, isValidModelName } = require('./config');
 
 function buildDiffText(files, maxChars) {
   const parts = [];
@@ -93,9 +93,20 @@ class AiClient {
     this.enabled = aiIsConfigured(config, env);
   }
 
-  async chat(messages) {
+  // Second-pass model: the optional verifier model when set and valid
+  // (config ai.verifierModel, or VEMPIRE_AI_VERIFIER_MODEL env), otherwise
+  // the primary model. Validated exactly like the primary model name.
+  verifierModel() {
+    const candidate = (this.config.ai && this.config.ai.verifierModel)
+      || (this.env && this.env.VEMPIRE_AI_VERIFIER_MODEL)
+      || '';
+    return isValidModelName(candidate) ? candidate.trim() : this.config.ai.model;
+  }
+
+  async chat(messages, modelOverride) {
     if (!this.enabled) return null;
-    const { baseUrl, model, apiKeyEnv, timeoutMs } = this.config.ai;
+    const { baseUrl, apiKeyEnv, timeoutMs } = this.config.ai;
+    const model = isValidModelName(modelOverride) ? modelOverride.trim() : this.config.ai.model;
     const url = `${baseUrl.replace(/\/$/, '')}/chat/completions`;
     let lastError = null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -144,11 +155,12 @@ class AiClient {
     ]);
     const firstPass = validateAiReview(first, files, this.config.thresholds.aiConfidence);
     if (!firstPass) return null;
-    // Second verification pass: ask the model to confirm its own findings.
+    // Second verification pass: a separate verifier model when configured,
+    // otherwise the primary model challenges its own findings.
     const second = await this.chat([
       { role: 'system', content: system },
       { role: 'user', content: `Verify this review against the diff. Keep only findings that are definitely correct and on added lines. Reply with the same JSON shape.\n\nReview: ${JSON.stringify(firstPass)}\n\nDiff:\n${diffText}` },
-    ]);
+    ], this.verifierModel());
     const verified = validateAiReview(second, files, this.config.thresholds.aiConfidence);
     return verified || null; // no silent downgrade: unverified AI output is dropped
   }

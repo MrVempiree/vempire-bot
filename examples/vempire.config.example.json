@@ -1,1 +1,40 @@
-{"ai":{"apiKeyEnv":"VEMPIRE_AI_API_KEY","baseUrl":"","model":"","timeoutMs":20000},"dryRun":false,"enabled":true,"features":{"aiIssue":false,"aiReview":false,"ciDiagnosis":true,"issueTriage":true,"mergeThanks":true,"relatedIssues":true,"securityScan":true,"sizeLabels":true,"stale":true,"welcome":true},"labels":{"bug":"bug","docs":"documentation","enhancement":"enhancement","question":"question","security":"security","sizePrefix":"size/","stale":"stale"},"thresholds":{"aiConfidence":0.7,"maxCommentsPerRun":10,"maxDiffChars":60000,"maxInlineFindings":10,"maxSweepItems":50,"staleDays":30}}
+{
+  "ai": {
+    "baseUrl": "",
+    "model": "",
+    "verifierModel": "",
+    "apiKeyEnv": "VEMPIRE_AI_API_KEY",
+    "timeoutMs": 20000
+  },
+  "dryRun": false,
+  "enabled": true,
+  "features": {
+    "aiIssue": false,
+    "aiReview": false,
+    "ciDiagnosis": true,
+    "issueTriage": true,
+    "mergeThanks": true,
+    "relatedIssues": true,
+    "securityScan": true,
+    "sizeLabels": true,
+    "stale": true,
+    "welcome": true
+  },
+  "labels": {
+    "bug": "bug",
+    "docs": "documentation",
+    "enhancement": "enhancement",
+    "question": "question",
+    "security": "security",
+    "sizePrefix": "size/",
+    "stale": "stale"
+  },
+  "thresholds": {
+    "aiConfidence": 0.7,
+    "maxCommentsPerRun": 10,
+    "maxDiffChars": 60000,
+    "maxInlineFindings": 10,
+    "maxSweepItems": 50,
+    "staleDays": 30
+  }
+}

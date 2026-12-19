@@ -152,3 +152,67 @@ test('AI network failure falls back to null', async () => {
   const ai = new AiClient({ config: aiConfig(), env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
   assert.equal(await ai.summariseIssue({ title: 't', body: 'b' }), null);
 });
+
+// --- verifier model selection ---
+function modelCapturingFetch(payload) {
+  const models = [];
+  const impl = async (url, opts) => {
+    models.push(JSON.parse(opts.body).model);
+    return okResponse(payload);
+  };
+  impl.models = () => models;
+  return impl;
+}
+
+const reviewPayload = JSON.stringify({
+  summary: 'Eval added.', confidence: 0.95,
+  findings: [{ path: 'src/a.js', line: 2, severity: 'high', message: 'eval' }],
+});
+
+test('verification pass uses the separate verifier model when configured', async () => {
+  const config = normalizeConfig({
+    ai: { baseUrl: 'https://api.example.com/v1', model: 'primary-model', verifierModel: 'verifier-model' },
+  }).config;
+  const fetchImpl = modelCapturingFetch(reviewPayload);
+  const ai = new AiClient({ config, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
+  const review = await ai.reviewPullRequest({ title: 't', files });
+  assert.ok(review);
+  assert.deepEqual(fetchImpl.models(), ['primary-model', 'verifier-model']);
+});
+
+test('verification pass falls back to primary model when verifier is unset', async () => {
+  const fetchImpl = modelCapturingFetch(reviewPayload);
+  const ai = new AiClient({ config: aiConfig(), env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
+  await ai.reviewPullRequest({ title: 't', files });
+  assert.deepEqual(fetchImpl.models(), ['test-model', 'test-model']);
+});
+
+test('verifier model can come from VEMPIRE_AI_VERIFIER_MODEL env', async () => {
+  const fetchImpl = modelCapturingFetch(reviewPayload);
+  const ai = new AiClient({
+    config: aiConfig(),
+    env: { VEMPIRE_AI_API_KEY: 'k', VEMPIRE_AI_VERIFIER_MODEL: 'env-verifier' },
+    fetchImpl,
+  });
+  await ai.reviewPullRequest({ title: 't', files });
+  assert.deepEqual(fetchImpl.models(), ['test-model', 'env-verifier']);
+});
+
+test('invalid verifier model name falls back to the primary model', async () => {
+  const config = normalizeConfig({
+    ai: { baseUrl: 'https://api.example.com/v1', model: 'primary-model', verifierModel: 'bad model name' },
+  }).config;
+  const fetchImpl = modelCapturingFetch(reviewPayload);
+  const ai = new AiClient({ config, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
+  await ai.reviewPullRequest({ title: 't', files });
+  assert.deepEqual(fetchImpl.models(), ['primary-model', 'primary-model']);
+});
+
+test('config normalises verifierModel and warns on wrong type', () => {
+  const ok = normalizeConfig({ ai: { verifierModel: '  qwen/qwen3-coder-480b-a35b-instruct  ' } });
+  assert.equal(ok.config.ai.verifierModel, 'qwen/qwen3-coder-480b-a35b-instruct');
+  const bad = normalizeConfig({ ai: { verifierModel: 42 } });
+  assert.equal(bad.config.ai.verifierModel, '');
+  assert.ok(bad.warnings.some((w) => w.includes('ai.verifierModel')));
+  assert.equal(normalizeConfig(undefined).config.ai.verifierModel, '');
+});
