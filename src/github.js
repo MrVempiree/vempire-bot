@@ -244,6 +244,12 @@ class GitHubClient {
     return data && Array.isArray(data.items) ? data.items.slice(0, cap) : [];
   }
 
+  listRootContents() { return this.request('GET', this.repoPath('/contents')); }
+  listWorkflowFiles() { return this.request('GET', this.repoPath('/contents/.github/workflows')); }
+  async listRecentRuns(limit = 5) {
+    const data = await this.request('GET', this.repoPath(`/actions/runs?per_page=${Math.max(1, Math.min(20, limit))}`));
+    return data && Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+  }
   listWorkflowJobs(runId) {
     return this.request('GET', this.repoPath(`/actions/runs/${runId}/jobs?per_page=100`));
   }

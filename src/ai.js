@@ -97,8 +97,8 @@ class AiClient {
   // (config ai.verifierModel, or VEMPIRE_AI_VERIFIER_MODEL env), otherwise
   // the primary model. Validated exactly like the primary model name.
   verifierModel() {
-    const candidate = (this.config.ai && this.config.ai.verifierModel)
-      || (this.env && this.env.VEMPIRE_AI_VERIFIER_MODEL)
+    const candidate = (this.env && this.env.VEMPIRE_AI_VERIFIER_MODEL)
+      || (this.config.ai && this.config.ai.verifierModel)
       || '';
     return isValidModelName(candidate) ? candidate.trim() : this.config.ai.model;
   }

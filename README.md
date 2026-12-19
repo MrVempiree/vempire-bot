@@ -16,7 +16,7 @@ Vempire Bot welcomes contributors, triages issues, and — its main differentiat
 - **CI green:** the badge above links to the live workflow runs on this repository (Node 20 and 22).
 - **Dogfooded:** Vempire Bot is installed on [its own repository](https://github.com/MrVempiree/vempire-bot) with the 30-minute sweep and safe fork-PR support enabled — see [`.github/workflows/vempire-bot.yml`](.github/workflows/vempire-bot.yml) and the [Actions tab](https://github.com/MrVempiree/vempire-bot/actions).
 - **Releases:** [v0.1.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.1.0) · [v0.2.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.2.0) · [v0.3.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.3.0) · [v0.4.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.4.0)
-- **AI preset:** recommended setup is NVIDIA NIM + **Qwen4 35B** (`qwen/qwen4-35b-a3b`, verifier reuses Qwen4) via the `VEMPIRE_AI_API_KEY` GitHub secret. AI stays off until that secret exists and the AI feature toggles are enabled. No key is stored in this repository.
+- **AI preset:** recommended setup is NVIDIA NIM + **Qwen4 35B** (`qwen/qwen4-35b-a3b`, verifier reuses Qwen4) via the `VEMPIRE_AI_API_KEY` GitHub secret. AI toggles and the Qwen4 preset are on by default; AI runs only when that secret exists. No key is stored in this repository.
 
 ## Adopters
 
@@ -56,8 +56,8 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 - Reads job/step metadata (never pretends to read logs) and posts labelled hypotheses with next checks
 
 **Maintainer commands**
-- Comment one fixed command on an issue or PR: `/vempire help`, `/vempire scan`, `/vempire sweep`, `/vempire summary`, `/vempire stale`, `/vempire config`, `/vempire release` (draft release notes from recently merged PRs), or `/vempire contribute` (genuine open-source contribution opportunities via the GitHub Search API: unassigned `good first issue` / `help wanted`, recently updated, archived and your own repos excluded, capped at 10 — suggestions only, a human/agent opens the PR)
-- Or describe custom work: `/vempire do <work in plain English/Hinglish>` as a comment, or open a task issue whose body contains that line. Supported work (scan/summary/stale/sweep/config/help/release/contribute) runs immediately; anything else gets an understood-task checklist plan — never a fake completion
+- Comment one fixed command on an issue or PR: `/vempire help`, `/vempire scan`, `/vempire sweep`, `/vempire summary`, `/vempire stale`, `/vempire config`, `/vempire release` (draft release notes from recently merged PRs), `/vempire quality` (repository health audit: README/LICENSE/SECURITY/CONTRIBUTING/CI/tests/.gitignore, recent CI status, stale backlog — score /100, grade, fix checklist), or `/vempire contribute` (genuine open-source contribution opportunities via the GitHub Search API: unassigned `good first issue` / `help wanted`, recently updated, archived and your own repos excluded, capped at 10 — suggestions only, a human/agent opens the PR)
+- Or describe custom work: `/vempire do <work in plain English/Hinglish>` as a comment, or open a task issue whose body contains that line. Supported work (scan/summary/stale/sweep/config/help/release/contribute/quality) runs immediately; anything else gets an understood-task checklist plan — never a fake completion
 - `scan` re-runs the deterministic security summary on the PR where it is commented; `sweep` and `stale` run the bounded checks immediately; `summary` reports recent repository activity; `config` shows effective non-secret settings
 - Only `OWNER`, `MEMBER`, and `COLLABORATOR` commenters can run commands. Other users receive a polite refusal, bot comments are ignored, and each command comment is duplicate-protected by its comment ID
 - Fixed-command arguments are never interpreted; `/vempire do` text is keyword-matched against a hard-coded intent table only and is never executed as shell or code
@@ -104,7 +104,7 @@ Unknown keys are ignored, invalid values fall back to safe defaults with a warni
     "sizeLabels": true, "relatedIssues": true, "securityScan": true,
     "issueTriage": true, "ciDiagnosis": true, "commands": true,
     "discussionWelcome": true, "dependencyPrs": true, "conflictNotice": true,
-    "contribute": true, "aiIssue": true, "aiReview": true
+    "contribute": true, "quality": true, "aiIssue": true, "aiReview": true
   },
   "thresholds": {
     "staleDays": 30, "maxCommentsPerRun": 10, "maxInlineFindings": 10,

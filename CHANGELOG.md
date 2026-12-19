@@ -2,11 +2,14 @@
 
 All notable changes to Vempire Bot are documented here.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-19
+
+- `/vempire quality` (owner/member/collaborator only): repository health audit via GitHub API — README/LICENSE/SECURITY/CONTRIBUTING/CI workflow/tests/.gitignore presence, recent CI status, stale backlog — score /100 with grade and actionable fix checklist. Toggle `features.quality`, duplicate-marker protected. Also via `/vempire do code quality check karo`.
+- Qwen4 AI review preset is now the default: NVIDIA NIM + `qwen/qwen4-35b-a3b` primary and verifier, `aiReview`/`aiIssue` on by default, two-pass verification with inline findings on changed lines. AI still runs only when the `VEMPIRE_AI_API_KEY` secret exists; no key in the repository.
+- Test suite: 188 automated tests.
 
 - Removed the web dashboard (`docs/` GitHub Pages site) entirely — Vempire Bot is a GitHub Actions bot only. Commands are run as issue/PR comments (`/vempire …`).
 - `/vempire contribute` (owner/member/collaborator only): lists genuine open-source contribution opportunities via the GitHub Search API — unassigned `good first issue` / `help wanted`, recently updated, archived and own repositories excluded, capped at 10, duplicate-marker protected. Suggestions only; a human/agent opens the PR.
-- Test suite: 180 automated tests.
 - Qwen4 preset tuned for best results: NVIDIA NIM + `qwen/qwen4-35b-a3b` primary and verifier, two-pass verification always on, balanced confidence threshold `0.75`, 30s timeout, example config ships AI toggles enabled. Key only via the `VEMPIRE_AI_API_KEY` secret; no key value in the repository.
 
 ## [0.4.0] - 2026-12-19

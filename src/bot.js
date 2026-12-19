@@ -17,6 +17,7 @@ const {
   isAuthorizedCommandUser, isBotComment,
 } = require('./commands');
 const { isDependencyPr, dependencyFiles, isConflicted, groupReleaseNotes } = require('./parity');
+const { auditQuality } = require('./quality');
 const { buildContributionQuery, filterOpportunities, MAX_OPPORTUNITIES } = require('./contribute');
 
 class RateLimiter {
@@ -356,6 +357,8 @@ class VempireBot {
       await this.runSweepCommand(issue, commentId);
     } else if (name === 'release') {
       await this.runReleaseCommand(issue, commentId);
+    } else if (name === 'quality') {
+      await this.runQualityCommand(issue, commentId);
     } else if (name === 'contribute') {
       await this.runContributeCommand(issue, commentId);
     }
@@ -648,6 +651,27 @@ class VempireBot {
     this.record({
       type: 'command-contribute', issue: issue.number, found: opportunities.length,
     });
+  }
+
+  async runQualityCommand(issue, commentId) {
+    if (!this.config.features.quality) {
+      await this.postComment(issue.number, comments.commandNoticeComment({
+        commentId, title: 'Quality audit is disabled',
+        lines: ['Enable `features.quality` in `.vempire.json` to use `/vempire quality`.'],
+      }), 'command-quality-disabled');
+      return;
+    }
+    const cap = this.config.thresholds.maxSweepItems;
+    const [root, workflows, runs, openItems] = await Promise.all([
+      typeof this.github.listRootContents==='function'?this.github.listRootContents().catch(()=>[]):[],
+      typeof this.github.listWorkflowFiles==='function'?this.github.listWorkflowFiles().catch(()=>[]):[],
+      typeof this.github.listRecentRuns==='function'?this.github.listRecentRuns(5).catch(()=>[]):[],
+      this.github.listOpenIssues(cap).catch(()=>[]),
+    ]);
+    const staleCount=(Array.isArray(openItems)?openItems:[]).filter(i=>i&&isStale(i.updated_at,this.now(),this.config.thresholds.staleDays)).length;
+    const audit=auditQuality({root,workflows,runs,staleCount});
+    await this.postComment(issue.number, comments.qualityComment({commentId,audit}), 'command-quality');
+    this.record({type:'command-quality',issue:issue.number,score:audit.score,grade:audit.grade});
   }
 
   async runStaleCheck(openItems, repoLabels) {

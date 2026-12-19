@@ -12,7 +12,7 @@ const files = [
 function aiConfig() {
   return normalizeConfig({
     features: { aiReview: true, aiIssue: true },
-    ai: { baseUrl: 'https://api.example.com/v1', model: 'test-model' },
+    ai: { baseUrl: 'https://api.example.com/v1', model: 'test-model', verifierModel: '' },
   }).config;
 }
 
@@ -212,7 +212,7 @@ test('config normalises verifierModel and warns on wrong type', () => {
   const ok = normalizeConfig({ ai: { verifierModel: '  example/verifier-model  ' } });
   assert.equal(ok.config.ai.verifierModel, 'example/verifier-model');
   const bad = normalizeConfig({ ai: { verifierModel: 42 } });
-  assert.equal(bad.config.ai.verifierModel, '');
+  assert.equal(bad.config.ai.verifierModel, 'qwen/qwen4-35b-a3b');
   assert.ok(bad.warnings.some((w) => w.includes('ai.verifierModel')));
-  assert.equal(normalizeConfig(undefined).config.ai.verifierModel, '');
+  assert.equal(normalizeConfig(undefined).config.ai.verifierModel, 'qwen/qwen4-35b-a3b');
 });

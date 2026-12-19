@@ -205,6 +205,7 @@ function commandHelpComment({ commentId }) {
     '- `/vempire stale` — run only the stale-item check now',
     '- `/vempire config` — show the effective non-secret configuration',
     '- `/vempire release` — draft release notes from recently merged PRs',
+    '- `/vempire quality` — audit repository health (README/LICENSE/SECURITY/CI/tests) with score and fix checklist',
     '- `/vempire contribute` — list genuine open-source contribution opportunities (good-first-issue / help-wanted, recently updated, not your own repos)',
     '- `/vempire do <custom work>` — describe work in plain words (English or Hinglish); supported work runs immediately, anything else gets an honest checklist plan',
     '',
@@ -364,6 +365,15 @@ function contributeComment({ commentId, opportunities, checked }) {
   return lines.join('\n');
 }
 
+function qualityComment({ commentId, audit }) {
+  const lines=[commandMarker(commentId),'### 📊 Vempire Bot — repository quality audit','',
+    `**Score: ${audit.score}/100 (grade ${audit.grade})** · recent CI: ${audit.ciStatus} · stale open items: ${audit.staleCount}`,''];
+  for(const c of audit.checks) lines.push(`- ${c.ok?'✅':'❌'} ${c.label}`);
+  if(audit.missing.length){lines.push('','**Fix checklist:**','');for(const c of audit.missing)lines.push(`- [ ] ${c.fix}`);}
+  else lines.push('','Everything checked is in place. Keep tests and CI green.');
+  lines.push('','<sub>Posted by Vempire Bot. Read-only audit; a human/agent applies the fixes.</sub>');
+  return lines.join('\n');
+}
 function welcomeDiscussionComment({ author, firstTime }) {
   const lines = [
     marker('welcome', 'discussion'),
@@ -477,5 +487,6 @@ module.exports = {
   conflictComment,
   releaseNotesComment,
   contributeComment,
+  qualityComment,
   safeTaskText,
 };

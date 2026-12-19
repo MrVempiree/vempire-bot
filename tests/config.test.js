@@ -3,11 +3,12 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { normalizeConfig, aiIsConfigured, DEFAULT_CONFIG } = require('../src/config');
 
-test('defaults are safe: AI off, dry-run off, features on', () => {
+test('defaults are safe: Qwen4 preset on but key required, dry-run off, features on', () => {
   const { config, warnings } = normalizeConfig(undefined);
   assert.equal(config.enabled, true);
   assert.equal(config.dryRun, false);
-  assert.equal(config.features.aiReview, false);
+  assert.equal(config.features.aiReview, true);
+  assert.equal(config.ai.model, 'qwen/qwen4-35b-a3b');
   assert.equal(config.features.securityScan, true);
   assert.deepEqual(warnings, []);
 });
@@ -64,8 +65,8 @@ test('AI requires base URL, model and key together', () => {
   assert.equal(aiIsConfigured(config, { VEMPIRE_AI_API_KEY: 'k' }), true);
 });
 
-test('AI not configured when model missing even with key', () => {
-  const { config } = normalizeConfig({ ai: { baseUrl: 'https://api.example.com/v1' } });
+test('AI not configured when model explicitly cleared even with key', () => {
+  const { config } = normalizeConfig({ ai: { baseUrl: 'https://api.example.com/v1', model: '' } });
   assert.equal(aiIsConfigured(config, { VEMPIRE_AI_API_KEY: 'k' }), false);
 });
 

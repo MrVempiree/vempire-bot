@@ -17,6 +17,7 @@ const COMMANDS = Object.freeze([
   'config',
   'release',
   'contribute',
+  'quality',
   'do',
 ]);
 
@@ -96,6 +97,11 @@ const INTENT_RULES = [
     action: 'contribute',
     label: 'open-source contribution opportunities',
     pattern: /\b(contribute|contribution|open[ -]?source|good first issue|help wanted)\b/i,
+  },
+  {
+    action: 'quality',
+    label: 'repository quality audit',
+    pattern: /\b(quality|health|audit|code quality|repo check|improve|sudhar)\b/i,
   },
   {
     action: 'config',

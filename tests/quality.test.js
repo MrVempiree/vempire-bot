@@ -1,0 +1,15 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');
+const {auditQuality}=require('../src/quality');
+const {COMMANDS,mapIntent,parseCommand}=require('../src/commands');
+const {normalizeConfig,aiIsConfigured,DEFAULT_CONFIG}=require('../src/config');
+const comments=require('../src/comments');
+const full=[{name:'README.md'},{name:'LICENSE'},{name:'SECURITY.md'},{name:'CONTRIBUTING.md'},{name:'tests'},{name:'.gitignore'}];
+test('quality perfect repo scores 100 A',()=>{const a=auditQuality({root:full,workflows:[{name:'ci.yml'}],runs:[{status:'completed',conclusion:'success'}],staleCount:0});assert.equal(a.score,100);assert.equal(a.grade,'A');assert.equal(a.missing.length,0);});
+test('quality empty repo low score with checklist',()=>{const a=auditQuality({root:[],workflows:[],runs:[],staleCount:99});assert.ok(a.score<20);assert.ok(a.missing.length>=8);assert.ok(a.missing.every(c=>c.fix));});
+test('quality failing CI loses points',()=>{const a=auditQuality({root:full,workflows:[{name:'ci.yml'}],runs:[{status:'completed',conclusion:'failure'}]});assert.equal(a.score,90);assert.equal(a.ciStatus,'failure');});
+test('quality command registered + intent',()=>{assert.ok(COMMANDS.includes('quality'));assert.equal(parseCommand('/vempire quality').name,'quality');assert.equal(mapIntent('code quality check karo').action,'quality');assert.equal(mapIntent('repo health audit').action,'quality');});
+test('quality toggle default on, can disable',()=>{assert.equal(normalizeConfig({}).config.features.quality,true);assert.equal(normalizeConfig({features:{quality:false}}).config.features.quality,false);});
+test('quality comment has marker score checklist',()=>{const a=auditQuality({root:[]});const body=comments.qualityComment({commentId:7,audit:a});assert.match(body,/vempire-bot:command/);assert.match(body,/Score:/);assert.match(body,/Fix checklist/);});
+test('Qwen4 preset defaults on, AI needs key',()=>{const {config}=normalizeConfig({});assert.equal(config.ai.baseUrl,'https://integrate.api.nvidia.com/v1');assert.equal(config.ai.model,'qwen/qwen4-35b-a3b');assert.equal(config.ai.verifierModel,'qwen/qwen4-35b-a3b');assert.equal(config.features.aiReview,true);assert.equal(config.features.aiIssue,true);assert.equal(aiIsConfigured(config,{}),false);assert.equal(aiIsConfigured(config,{VEMPIRE_AI_API_KEY:'x'}),true);});
+test('help lists quality',()=>{assert.match(comments.commandHelpComment({commentId:1}),/vempire quality/);});

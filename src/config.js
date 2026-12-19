@@ -21,8 +21,9 @@ const DEFAULT_CONFIG = Object.freeze({
     dependencyPrs: true,
     conflictNotice: true,
     contribute: true,
-    aiIssue: false,
-    aiReview: false,
+    quality: true,
+    aiIssue: true,
+    aiReview: true,
   }),
   thresholds: Object.freeze({
     staleDays: 30,
@@ -44,9 +45,9 @@ const DEFAULT_CONFIG = Object.freeze({
     needsRebase: 'needs-rebase',
   }),
   ai: Object.freeze({
-    baseUrl: '',
-    model: '',
-    verifierModel: '',
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    model: 'qwen/qwen4-35b-a3b',
+    verifierModel: 'qwen/qwen4-35b-a3b',
     apiKeyEnv: 'VEMPIRE_AI_API_KEY',
     timeoutMs: 30000,
   }),
@@ -115,9 +116,9 @@ function normalizeConfig(input) {
 
   const rawAi = isPlainObject(raw.ai) ? raw.ai : {};
   const ai = {
-    baseUrl: stringOr(rawAi.baseUrl, '', warnings, 'ai.baseUrl').trim(),
-    model: stringOr(rawAi.model, '', warnings, 'ai.model').trim(),
-    verifierModel: stringOr(rawAi.verifierModel, '', warnings, 'ai.verifierModel').trim(),
+    baseUrl: stringOr(rawAi.baseUrl, DEFAULT_CONFIG.ai.baseUrl, warnings, 'ai.baseUrl').trim(),
+    model: stringOr(rawAi.model, DEFAULT_CONFIG.ai.model, warnings, 'ai.model').trim(),
+    verifierModel: stringOr(rawAi.verifierModel, DEFAULT_CONFIG.ai.verifierModel, warnings, 'ai.verifierModel').trim(),
     apiKeyEnv: stringOr(rawAi.apiKeyEnv, DEFAULT_CONFIG.ai.apiKeyEnv, warnings, 'ai.apiKeyEnv').trim() || DEFAULT_CONFIG.ai.apiKeyEnv,
     timeoutMs: Math.round(clampNumber(rawAi.timeoutMs, 1000, 120000, DEFAULT_CONFIG.ai.timeoutMs, warnings, 'ai.timeoutMs')),
   };

@@ -16,13 +16,14 @@
           "type": "string"
         },
         "baseUrl": {
-          "description": "OpenAI-compatible HTTPS base URL. Empty keeps AI off.",
+          "description": "OpenAI-compatible HTTPS base URL. Default NVIDIA NIM Qwen4 preset; empty disables AI.",
           "maxLength": 500,
           "pattern": "^(https://.*)?$",
-          "type": "string"
+          "type": "string",
+          "default": "https://integrate.api.nvidia.com/v1"
         },
         "model": {
-          "default": "",
+          "default": "qwen/qwen4-35b-a3b",
           "maxLength": 500,
           "type": "string"
         },
@@ -33,7 +34,7 @@
           "type": "number"
         },
         "verifierModel": {
-          "default": "",
+          "default": "qwen/qwen4-35b-a3b",
           "maxLength": 500,
           "type": "string"
         }
@@ -52,11 +53,11 @@
       "additionalProperties": true,
       "properties": {
         "aiIssue": {
-          "default": false,
+          "default": true,
           "type": "boolean"
         },
         "aiReview": {
-          "default": false,
+          "default": true,
           "type": "boolean"
         },
         "ciDiagnosis": {
@@ -70,6 +71,10 @@
         "conflictNotice": {
           "default": true,
           "type": "boolean"
+        },
+        "quality": {
+          "type": "boolean",
+          "default": true
         },
         "contribute": {
           "default": true,
