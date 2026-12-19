@@ -26,7 +26,7 @@ The dashboard is fully static: no backend, no secrets, nothing you type leaves y
 
 - **CI green:** the badge above links to the live workflow runs on this repository (Node 20 and 22).
 - **Dogfooded:** Vempire Bot is installed on [its own repository](https://github.com/MrVempiree/vempire-bot) with the 30-minute sweep and safe fork-PR support enabled — see [`.github/workflows/vempire-bot.yml`](.github/workflows/vempire-bot.yml) and the [Actions tab](https://github.com/MrVempiree/vempire-bot/actions).
-- **Releases:** [v0.1.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.1.0) · [v0.2.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.2.0) · [v0.3.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.3.0)
+- **Releases:** [v0.1.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.1.0) · [v0.2.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.2.0) · [v0.3.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.3.0) · [v0.4.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.4.0)
 - **Optional AI:** Vempire Bot ships with no bundled model or provider preset. AI is off unless you supply your own OpenAI-compatible endpoint, model name, and API key through GitHub Secrets. No key is stored in this repository.
 
 ## Adopters

@@ -90,7 +90,7 @@ jobs:
           sparse-checkout: |
             .vempire.json
           sparse-checkout-cone-mode: false
-      - uses: MrVempiree/vempire-bot@v0.3.0
+      - uses: MrVempiree/vempire-bot@v0.4.0
         with:
           config-path: .vempire.json${aiLines}
 `;

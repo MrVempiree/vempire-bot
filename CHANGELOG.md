@@ -2,8 +2,10 @@
 
 All notable changes to Vempire Bot are documented here.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-19
 
+- Web dashboard (GitHub Pages): config builder, workflow generator, command center, and risk-score demo simulator — static, no backend, no secrets.
+- Test suite grown to 149 automated tests.
 - Maintainer command interface via `issue_comment`: `/vempire help`, `scan`, `sweep`, `summary`, `stale`, and `config`. Fixed command list only; owner/member/collaborator authorization, polite refusal for others, bot-comment ignore, per-comment duplicate markers, and existing caps/dry-run respected. Command text is never executed as shell or code.
 
 ## [0.3.0] - 2026-12-19
