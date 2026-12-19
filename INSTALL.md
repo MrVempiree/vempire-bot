@@ -37,16 +37,16 @@ Label names are configurable in `.vempire.json`.
 
 All three values plus the toggle are required; otherwise AI stays off.
 
-**NVIDIA NIM preset (Qwen4 35B):**
+Vempire Bot has no bundled model or provider preset. Use your own provider values (placeholders shown):
 
 ```yaml
-ai-base-url: https://integrate.api.nvidia.com/v1
-ai-model: qwen/qwen4-35b-a3b
-ai-verifier-model: qwen/qwen4-35b-a3b
+ai-base-url: https://your-provider.example/v1
+ai-model: your-model-name
+ai-verifier-model: your-verifier-model-name
 ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
 ```
 
-Any other OpenAI-compatible HTTPS provider works the same way — only the base URL and model names change.
+Any OpenAI-compatible HTTPS provider works the same way — only the base URL and model names change.
 
 ## Fork pull requests
 

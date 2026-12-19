@@ -6,7 +6,7 @@ Honest next steps, in rough priority order. Nothing here is promised on a date; 
 
 - [ ] Live fork-PR proof: a real pull request from a fork on this repository, showing the welcome + security summary comment posted safely (base checkout only).
 - [ ] First external adopter: one repository outside the maintainer's account running the bot, listed in the README Adopters section with permission.
-- [ ] Live AI run proof: a workflow run on this repository with the NVIDIA Qwen4 preset enabled through GitHub Secrets, linked from the README.
+- [ ] Live AI run proof: a workflow run on this repository with optional AI enabled through GitHub Secrets using the maintainer's own provider configuration, linked from the README.
 
 ## Next
 

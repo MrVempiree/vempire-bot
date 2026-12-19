@@ -54,13 +54,11 @@ jobs:
           # repository secret named VEMPIRE_AI_API_KEY (Settings -> Secrets
           # and variables -> Actions -> New repository secret). Never paste
           # a real key into this file, code, issues, or chat.
-          #
-          # NVIDIA NIM preset (Qwen4 35B):
-          # ai-base-url: https://integrate.api.nvidia.com/v1
-          # ai-model: qwen/qwen4-35b-a3b
-          # ai-verifier-model: qwen/qwen4-35b-a3b
+          # Vempire Bot has no bundled model or provider preset. To enable
+          # optional AI, uncomment and set your own provider values:
+          # ai-base-url: https://your-provider.example/v1
+          # ai-model: your-model-name
+          # ai-verifier-model: your-verifier-model-name
           # ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
-          #
-          # Any other OpenAI-compatible HTTPS provider works the same way:
-          # set ai-base-url + ai-model (+ optional ai-verifier-model for the
-          # review verification pass; empty means reuse ai-model).
+          # Any OpenAI-compatible HTTPS provider works the same way
+          # (empty ai-verifier-model means reuse ai-model).

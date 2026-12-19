@@ -16,7 +16,7 @@ Vempire Bot welcomes contributors, triages issues, and — its main differentiat
 - **CI green:** the badge above links to the live workflow runs on this repository (Node 20 and 22).
 - **Dogfooded:** Vempire Bot is installed on [its own repository](https://github.com/MrVempiree/vempire-bot) with the 30-minute sweep and safe fork-PR support enabled — see [`.github/workflows/vempire-bot.yml`](.github/workflows/vempire-bot.yml) and the [Actions tab](https://github.com/MrVempiree/vempire-bot/actions).
 - **Releases:** [v0.1.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.1.0) · [v0.2.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.2.0) · [v0.3.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.3.0)
-- **AI preset tested:** the maintainer live-tested the NVIDIA NIM preset (`qwen/qwen4-35b-a3b` via `https://integrate.api.nvidia.com/v1`) with a real API call before documenting it. No key is stored in this repository.
+- **Optional AI:** Vempire Bot ships with no bundled model or provider preset. AI is off unless you supply your own OpenAI-compatible endpoint, model name, and API key through GitHub Secrets. No key is stored in this repository.
 
 ## Adopters
 
@@ -111,16 +111,16 @@ Unknown keys are ignored, invalid values fall back to safe defaults with a warni
 
 Set `features.aiReview` / `features.aiIssue` to `true` **and** provide all three of: `ai-base-url`, `ai-model`, and `ai-api-key` (from secrets) in the caller workflow. If any one is missing, AI stays off and the deterministic features keep working. Only HTTPS endpoints are accepted. Optionally set `ai-verifier-model` to a second model for the verification pass (empty = reuse `ai-model`).
 
-**NVIDIA NIM preset (Qwen4 35B):** in the caller workflow, uncomment:
+In the caller workflow, set your own provider values (placeholders shown):
 
 ```yaml
-ai-base-url: https://integrate.api.nvidia.com/v1
-ai-model: qwen/qwen4-35b-a3b
-ai-verifier-model: qwen/qwen4-35b-a3b
+ai-base-url: https://your-provider.example/v1
+ai-model: your-model-name
+ai-verifier-model: your-verifier-model-name
 ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
 ```
 
-Store the key only as a GitHub secret: repository **Settings → Secrets and variables → Actions → New repository secret**, name `VEMPIRE_AI_API_KEY`, value = your provider key. **Never commit an API key to code or config, and never share it in chat, issues, or comments** — if a key is ever exposed, revoke/rotate it with the provider immediately. Any other OpenAI-compatible HTTPS provider works the same way.
+Store the key only as a GitHub secret: repository **Settings → Secrets and variables → Actions → New repository secret**, name `VEMPIRE_AI_API_KEY`, value = your provider key. **Never commit an API key to code or config, and never share it in chat, issues, or comments** — if a key is ever exposed, revoke/rotate it with the provider immediately. Vempire Bot has no bundled model or provider preset; any OpenAI-compatible HTTPS provider you configure works the same way.
 
 ## Permissions
 
