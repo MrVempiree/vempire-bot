@@ -4,7 +4,7 @@ Vempire Bot is a security tool, so its own security matters.
 
 ## Design guarantees
 
-- The bot never checks out or executes contributor pull-request code. It reads diffs through the GitHub API only.
+- The bot never checks out or executes contributor pull-request code. It reads diffs through the GitHub API only. Under `pull_request_target` the caller workflow checks out only the base/default branch (sparse, config file only, `persist-credentials: false`) — never the contributor's head ref/SHA, and never runs contributor build/test scripts.
 - It is assistive only: comments and labels. It never approves, requests changes, merges, closes, assigns, or edits source files.
 - Secret values detected in a diff are never printed, logged, or commented — only the category (for example "GitHub token") is reported, always redacted.
 - Optional AI features exclude secret-bearing files and redact secret values before sending anything, accept HTTPS endpoints only, and never log the API key.

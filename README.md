@@ -4,14 +4,14 @@ A security-first GitHub community helper by **Lavish Gangwar** ([@MrVempiree](ht
 
 Vempire Bot welcomes contributors, triages issues, and — its main differentiator — gives every pull request a **deterministic security risk score with reasons**, without needing any AI service. It is assistive only: it comments and labels, and never approves, merges, closes, assigns, or edits code.
 
-> **Validation status (honest):** v0.1.0 is built and covered by an automated test suite with a mocked GitHub API, plus a local dry-run simulation. It has **not** yet been run live on a public repository. Treat the first live run as a trial: start with `dryRun: true`.
+> **Validation status (honest):** covered by an automated test suite with a mocked GitHub API, a local dry-run simulation, and green CI on Node 20/22. It is installed on its own repository. Treat the first live run on a new repository as a trial: start with `dryRun: true`.
 
 ## Features
 
 **Community**
 - First-time contributor welcome on issues and PRs
 - Merge thank-you comment
-- Weekly stale reminders (never auto-closes, reminds only once)
+- 30-minute sweep that backfills anything an event missed: welcomes and triage labels on recent open issues, welcomes and size labels on recent open PRs, merge thanks on recently merged PRs, plus stale reminders (never auto-closes, reminds only once)
 - PR size labels (`size/XS` … `size/XXL`) — applied only if the label already exists in your repo
 - Related-issue hints by keyword overlap
 
@@ -42,12 +42,14 @@ Vempire Bot welcomes contributors, triages issues, and — its main differentiat
 
 ## Safety model
 
-- **Never checks out or executes contributor PR code.** Diffs are read through the GitHub API only.
+- **Never checks out or executes contributor PR code.** Diffs are read through the GitHub API only. The caller workflow uses `pull_request_target` so fork PRs can be commented on, but checks out only the base/default branch (sparse, config file only, `persist-credentials: false`) — never the contributor's head code.
 - **Assistive only:** no approve / request-changes / merge / close / assign / source edits.
 - **Least privilege:** `contents: read`, `issues: write`, `pull-requests: write`, `actions: read`.
 - **Duplicate protection:** every comment carries a hidden marker; re-runs and new pushes (same SHA) do not re-post.
 - **Rate limits:** per-run comment cap, inline-finding cap, and sweep cap, all configurable. PR files, comments, and labels are read with Link-header pagination up to a 300-item hard cap, so large PRs are not truncated at the first 100.
 - **Dry-run mode:** logs every intended comment/label without posting.
+- **Resilient API client:** retries transient 429/5xx failures with backoff (honouring `Retry-After`, capped); writes retry only on 429 so a comment can never double-post.
+- **Run summary:** every run writes a structured summary (actions taken / skipped / errors) to the Actions job summary page. It never contains secrets.
 
 ## Quick start
 
@@ -60,7 +62,7 @@ Full steps: [INSTALL.md](INSTALL.md). Design notes: [ARCHITECTURE.md](ARCHITECTU
 
 ## Configuration (`.vempire.json`)
 
-Unknown keys are ignored, invalid values fall back to safe defaults with a warning in the log, and numbers are clamped to sane ranges. Every feature can be toggled:
+Unknown keys are ignored, invalid values fall back to safe defaults with a warning in the log, and numbers are clamped to sane ranges. An editor schema is available at [`schema/vempire.schema.json`](schema/vempire.schema.json) — add `"$schema": "https://raw.githubusercontent.com/MrVempiree/vempire-bot/main/schema/vempire.schema.json"` to your `.vempire.json` for autocomplete and validation. Every feature can be toggled:
 
 ```json
 {
@@ -124,7 +126,7 @@ npm run simulate  # dry-run fixture simulation, prints would-be comments
 ## Troubleshooting
 
 - **No size label appeared:** create the `size/*` labels in your repo first; the bot only applies existing labels.
-- **No comment on a PR from a fork:** `pull_request` workflows from forks get a read-only token. This is a GitHub safety rule; do not switch to `pull_request_target` with checkout of PR code.
+- **No comment on a PR from a fork:** the example caller workflow uses `pull_request_target` (base-branch checkout only, never PR head code), so fork PRs are supported. If you switched the trigger back to `pull_request`, fork tokens are read-only and comments will not post — that is a GitHub safety rule. Never check out or run PR head code under `pull_request_target`.
 - **AI did nothing:** check all three of base URL (HTTPS), model, and key are set, and the feature toggle is on. Failures fall back silently by design; the workflow log shows an `ai-fallback` action.
 - **Too many comments:** lower `thresholds.maxCommentsPerRun`, or disable features you do not want.
 - **Disable completely:** set `"enabled": false` in `.vempire.json`, or delete/disable the caller workflow.

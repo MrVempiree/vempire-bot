@@ -1,0 +1,183 @@
+{
+  "$id": "https://raw.githubusercontent.com/MrVempiree/vempire-bot/main/schema/vempire.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "description": "Configuration for Vempire Bot by Lavish Gangwar. Unknown keys are ignored at runtime; invalid values fall back to safe defaults and numbers are clamped to the ranges below.",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "ai": {
+      "additionalProperties": true,
+      "properties": {
+        "apiKeyEnv": {
+          "default": "VEMPIRE_AI_API_KEY",
+          "maxLength": 500,
+          "type": "string"
+        },
+        "baseUrl": {
+          "description": "OpenAI-compatible HTTPS base URL. Empty keeps AI off.",
+          "maxLength": 500,
+          "pattern": "^(https://.*)?$",
+          "type": "string"
+        },
+        "model": {
+          "default": "",
+          "maxLength": 500,
+          "type": "string"
+        },
+        "timeoutMs": {
+          "default": 20000,
+          "maximum": 120000,
+          "minimum": 1000,
+          "type": "number"
+        },
+        "verifierModel": {
+          "default": "",
+          "maxLength": 500,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "dryRun": {
+      "default": false,
+      "type": "boolean"
+    },
+    "enabled": {
+      "default": true,
+      "type": "boolean"
+    },
+    "features": {
+      "additionalProperties": true,
+      "properties": {
+        "aiIssue": {
+          "default": false,
+          "type": "boolean"
+        },
+        "aiReview": {
+          "default": false,
+          "type": "boolean"
+        },
+        "ciDiagnosis": {
+          "default": true,
+          "type": "boolean"
+        },
+        "issueTriage": {
+          "default": true,
+          "type": "boolean"
+        },
+        "mergeThanks": {
+          "default": true,
+          "type": "boolean"
+        },
+        "relatedIssues": {
+          "default": true,
+          "type": "boolean"
+        },
+        "securityScan": {
+          "default": true,
+          "type": "boolean"
+        },
+        "sizeLabels": {
+          "default": true,
+          "type": "boolean"
+        },
+        "stale": {
+          "default": true,
+          "type": "boolean"
+        },
+        "welcome": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "labels": {
+      "additionalProperties": true,
+      "properties": {
+        "bug": {
+          "default": "bug",
+          "maxLength": 500,
+          "type": "string"
+        },
+        "docs": {
+          "default": "documentation",
+          "maxLength": 500,
+          "type": "string"
+        },
+        "enhancement": {
+          "default": "enhancement",
+          "maxLength": 500,
+          "type": "string"
+        },
+        "question": {
+          "default": "question",
+          "maxLength": 500,
+          "type": "string"
+        },
+        "security": {
+          "default": "security",
+          "maxLength": 500,
+          "type": "string"
+        },
+        "sizePrefix": {
+          "default": "size/",
+          "maxLength": 500,
+          "type": "string"
+        },
+        "stale": {
+          "default": "stale",
+          "maxLength": 500,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "thresholds": {
+      "additionalProperties": true,
+      "properties": {
+        "aiConfidence": {
+          "default": 0.7,
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "maxCommentsPerRun": {
+          "default": 10,
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        },
+        "maxDiffChars": {
+          "default": 60000,
+          "maximum": 500000,
+          "minimum": 1000,
+          "type": "number"
+        },
+        "maxInlineFindings": {
+          "default": 10,
+          "maximum": 50,
+          "minimum": 0,
+          "type": "number"
+        },
+        "maxSweepItems": {
+          "default": 50,
+          "maximum": 200,
+          "minimum": 1,
+          "type": "number"
+        },
+        "staleDays": {
+          "default": 30,
+          "maximum": 365,
+          "minimum": 1,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "title": "Vempire Bot configuration (.vempire.json)",
+  "type": "object"
+}

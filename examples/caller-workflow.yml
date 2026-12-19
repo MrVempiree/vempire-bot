@@ -5,13 +5,26 @@ name: Vempire Bot
 on:
   issues:
     types: [opened]
-  pull_request:
+  # pull_request_target runs in the BASE repository context, so pull
+  # requests from forks can still receive welcome/security comments and
+  # labels. It is safe here ONLY because of the rules below:
+  #   * checkout is the base/default branch, sparse, config file only;
+  #   * contributor head code is NEVER checked out, installed, or run;
+  #   * the bot reads the diff through the GitHub API only.
+  # Never add a checkout of the PR head ref/SHA to this workflow, and
+  # never run build/test scripts from the contributor's branch in it.
+  # Prefer the plain pull_request trigger instead if you do not need
+  # fork PR comments (fork tokens there are read-only).
+  pull_request_target:
     types: [opened, reopened, synchronize, closed]
   workflow_run:
     workflows: ["CI"]
     types: [completed]
   schedule:
-    - cron: "17 6 * * 1" # weekly stale sweep, Mondays 06:17 UTC
+    # 30-minute sweep: backfills missed welcomes, triage/size labels and
+    # merge thanks, plus stale reminders. Duplicate markers and the
+    # per-run comment cap keep it from repeating itself.
+    - cron: "*/30 * * * *"
 
 # Least privilege: comment and label only. No contents write, no merge rights.
 permissions:
@@ -26,11 +39,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Only needed to read .vempire.json. The bot never executes PR code.
+          # Base/default branch only (for pull_request_target this is the
+          # base branch, never the contributor's fork branch). Only the
+          # config file is needed; credentials are not persisted.
+          ref: ${{ github.event.pull_request.base.ref || github.ref }}
+          persist-credentials: false
           sparse-checkout: |
             .vempire.json
           sparse-checkout-cone-mode: false
-      - uses: MrVempiree/vempire-bot@v0.1.0
+      - uses: MrVempiree/vempire-bot@v0.3.0
         with:
           config-path: .vempire.json
           # Optional AI (leave empty to keep AI fully off). The key must be a

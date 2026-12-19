@@ -2,7 +2,15 @@
 
 All notable changes to Vempire Bot are documented here.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-19
+
+- Safe fork PR support: caller workflow uses `pull_request_target` with base/default-branch sparse checkout only (`persist-credentials: false`); contributor head code is never checked out or executed, diffs are API-only. Plain `pull_request` remains a documented alternative.
+- 30-minute scheduled sweep (was weekly stale-only): backfills welcomes and triage labels on recent open issues, welcomes and size labels on recent open PRs, and merge thanks on recently merged PRs, plus stale reminders. Marker-guarded duplicates, `maxSweepItems` bound, most-recently-updated first, per-run comment cap and dry-run respected, bot-authored items skipped.
+- GitHub API retry with backoff on transient 429/5xx (max 2 retries, `Retry-After` honoured up to a 30s cap); writes retry only on 429 so comments cannot double-post.
+- Structured run summary (actions taken / skipped / errors) written to `GITHUB_STEP_SUMMARY`; never contains secrets.
+- Config JSON schema at `schema/vempire.schema.json`, referenced from the example config and docs.
+
+## [0.2.0] - 2026-12-19
 
 - Optional separate verifier model for the AI review verification pass (`ai-verifier-model` action input / `VEMPIRE_AI_VERIFIER_MODEL` env / `ai.verifierModel` config); falls back to the primary model when unset or invalid.
 - NVIDIA NIM preset documented (Qwen4 35B) with GitHub Secrets setup steps; generic OpenAI-compatible provider support unchanged. Keys are only ever read from secrets/env, never committed.

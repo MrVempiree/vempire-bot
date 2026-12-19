@@ -39,6 +39,19 @@ class FixtureGitHub {
     ];
   }
 
+  async listRecentPullRequests(state) {
+    if (state === 'closed') {
+      return [{
+        number: 30, title: 'Fix typo', updated_at: '2026-12-18T00:00:00Z',
+        merged_at: '2026-12-18T00:00:00Z', user: { login: 'helper' }, labels: [],
+      }];
+    }
+    return [{
+      number: 31, title: 'Add export', updated_at: '2026-12-18T12:00:00Z',
+      user: { login: 'newdev' }, author_association: 'FIRST_TIMER', labels: [],
+    }];
+  }
+
   async listWorkflowJobs() {
     return { jobs: [{ name: 'CI', conclusion: 'failure', steps: [{ name: 'Run tests', conclusion: 'failure' }] }] };
   }
@@ -87,8 +100,11 @@ async function run() {
     },
   });
 
-  console.log('=== Fixture 4: weekly stale sweep ===');
-  await bot.handleEvent('schedule', {});
+  console.log('=== Fixture 4: 30-minute sweep (backfill + stale) ===');
+  // Fresh bot so the sweep gets its own per-run comment budget.
+  const sweepBot = new VempireBot({ config, github, now: () => new Date('2026-12-19T00:00:00Z') });
+  await sweepBot.handleEvent('schedule', {});
+  bot.actions.push(...sweepBot.actions);
 
   console.log('\n=== Actions taken (dry-run) ===');
   console.log(JSON.stringify(bot.actions, null, 2));

@@ -181,7 +181,9 @@ test('stale sweep reminds once and respects caps', async () => {
       { number: 2, title: 'Fresh issue', updated_at: '2026-12-18T00:00:00Z' },
     ],
   });
-  const bot = makeBot(github, undefined, { now: () => now });
+  const bot = makeBot(github, {
+    features: { welcome: false, issueTriage: false, sizeLabels: false, mergeThanks: false },
+  }, { now: () => now });
   await bot.handleEvent('schedule', {});
   assert.equal(github.createdComments.length, 1);
   assert.equal(github.createdComments[0].number, 1);
@@ -194,7 +196,9 @@ test('stale sweep does not re-remind when marker exists', async () => {
     comments: [{ body: marker('stale', 'issue') }],
     issues: [{ number: 1, title: 'Old', updated_at: '2026-10-01T00:00:00Z' }],
   });
-  const bot = makeBot(github, undefined, { now: () => now });
+  const bot = makeBot(github, {
+    features: { welcome: false, issueTriage: false, sizeLabels: false, mergeThanks: false },
+  }, { now: () => now });
   await bot.handleEvent('schedule', {});
   assert.equal(github.createdComments.length, 0);
 });

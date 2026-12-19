@@ -1,10 +1,11 @@
 {
+  "$schema": "https://raw.githubusercontent.com/MrVempiree/vempire-bot/main/schema/vempire.schema.json",
   "ai": {
+    "apiKeyEnv": "VEMPIRE_AI_API_KEY",
     "baseUrl": "",
     "model": "",
-    "verifierModel": "",
-    "apiKeyEnv": "VEMPIRE_AI_API_KEY",
-    "timeoutMs": 20000
+    "timeoutMs": 20000,
+    "verifierModel": ""
   },
   "dryRun": false,
   "enabled": true,

@@ -10,6 +10,7 @@ const { normalizeConfig, isValidModelName } = require('./config');
 const { GitHubClient } = require('./github');
 const { AiClient } = require('./ai');
 const { VempireBot } = require('./bot');
+const { buildRunSummary, writeRunSummary } = require('./summary');
 
 function loadConfigFile(configPath, readFile = fs.readFileSync) {
   if (!configPath) return { config: normalizeConfig(undefined).config, warnings: [] };
@@ -66,6 +67,10 @@ async function main(env = process.env) {
   const bot = new VempireBot({ config, github, ai });
   const actions = await bot.handleEvent(eventName, payload);
   console.log(JSON.stringify({ event: eventName, dryRun: config.dryRun, aiEnabled: ai.enabled, actions }, null, 2));
+  // Structured summary on the Actions job page; never contains secrets.
+  writeRunSummary(env.GITHUB_STEP_SUMMARY, buildRunSummary({
+    eventName, dryRun: config.dryRun, aiEnabled: ai.enabled, actions,
+  }));
   return actions;
 }
 

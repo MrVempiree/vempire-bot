@@ -7,6 +7,28 @@
 
 const PAGE_SIZE = 100;
 const MAX_LIST_ITEMS = 300; // hard cap per list call (files/comments/labels)
+const MAX_RETRY_AFTER_MS = 30000; // never wait longer than this on Retry-After
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Milliseconds to wait before a retry: honour Retry-After (seconds or an
+// HTTP date) up to a hard cap, otherwise exponential backoff from baseMs.
+function retryDelayMs(headers, attempt, baseMs, nowMs = Date.now()) {
+  const retryAfter = headerValue(headers, 'retry-after');
+  if (retryAfter !== null && retryAfter !== undefined && String(retryAfter).trim() !== '') {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.min(MAX_RETRY_AFTER_MS, Math.round(seconds * 1000));
+    }
+    const when = Date.parse(retryAfter);
+    if (Number.isFinite(when)) {
+      return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, when - nowMs));
+    }
+  }
+  return Math.min(MAX_RETRY_AFTER_MS, baseMs * (2 ** attempt));
+}
 
 // Parse an RFC 5988 Link header into { rel: url }. Malformed parts are
 // ignored rather than throwing.
@@ -31,14 +53,22 @@ function headerValue(headers, name) {
 }
 
 class GitHubClient {
-  constructor({ token, owner, repo, apiUrl = 'https://api.github.com', fetchImpl = globalThis.fetch, dryRun = false }) {
+  constructor({
+    token, owner, repo, apiUrl = 'https://api.github.com',
+    fetchImpl = globalThis.fetch, dryRun = false,
+    maxRetries = 2, retryBaseMs = 500, sleepImpl = defaultSleep,
+  }) {
     this.token = token || '';
     this.owner = owner;
     this.repo = repo;
     this.apiUrl = apiUrl.replace(/\/$/, '');
     this.fetchImpl = fetchImpl;
     this.dryRun = dryRun;
+    this.maxRetries = Math.max(0, Math.min(5, Math.floor(maxRetries) || 0));
+    this.retryBaseMs = Math.max(0, Math.min(10000, retryBaseMs || 0));
+    this.sleepImpl = sleepImpl;
     this.writes = []; // recorded write attempts (useful for dry-run + tests)
+    this.retries = []; // recorded retry decisions (method/path/status/delay)
   }
 
   repoPath(suffix) {
@@ -57,27 +87,37 @@ class GitHubClient {
       if (this.dryRun) return { data: { dryRun: true, method, path }, headers: null };
     }
     const url = /^https?:\/\//i.test(path) ? path : `${this.apiUrl}${path}`;
-    const response = await this.fetchImpl(url, {
-      method,
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'vempire-bot',
-        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-    if (response.status === 204) return { data: null, headers: response.headers || null };
-    const text = await response.text();
-    let data = null;
-    try { data = text ? JSON.parse(text) : null; } catch { data = null; }
-    if (!response.ok) {
-      const error = new Error(`GitHub API ${method} ${path} failed with ${response.status}`);
-      error.status = response.status;
-      throw error;
+    // Retry transient failures with backoff: reads retry on 429/5xx,
+    // writes retry only on 429 (a 5xx write may already have been
+    // processed, and GitHub has no idempotency key, so retrying could
+    // double-post a comment).
+    for (let attempt = 0; ; attempt += 1) {
+      const response = await this.fetchImpl(url, {
+        method,
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'User-Agent': 'vempire-bot',
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      if (response.status === 204) return { data: null, headers: response.headers || null };
+      const text = await response.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+      if (response.ok) return { data, headers: response.headers || null };
+      const retryable = response.status === 429 || (!isWrite && response.status >= 500);
+      if (!retryable || attempt >= this.maxRetries) {
+        const error = new Error(`GitHub API ${method} ${path} failed with ${response.status}`);
+        error.status = response.status;
+        throw error;
+      }
+      const delayMs = retryDelayMs(response.headers || null, attempt, this.retryBaseMs);
+      this.retries.push({ method, path, status: response.status, attempt: attempt + 1, delayMs });
+      await this.sleepImpl(delayMs);
     }
-    return { data, headers: response.headers || null };
   }
 
   // Follow rel="next" Link headers until maxItems, no next page, a repeated
@@ -116,7 +156,22 @@ class GitHubClient {
   }
 
   listOpenIssues(limit = 50) {
-    return this.listPaginated(this.repoPath('/issues?state=open'), limit);
+    return this.listPaginated(
+      this.repoPath('/issues?state=open&sort=updated&direction=desc'),
+      limit,
+    );
+  }
+
+  // Most recently updated pull requests in the given state ('open' or
+  // 'closed'), newest first, bounded by the usual pagination caps. The
+  // sweep uses this to backfill welcomes/size labels on open PRs and
+  // merge thanks on recently merged PRs (closed + merged_at set).
+  listRecentPullRequests(state = 'open', limit = 50) {
+    const safeState = state === 'closed' ? 'closed' : 'open';
+    return this.listPaginated(
+      this.repoPath(`/pulls?state=${safeState}&sort=updated&direction=desc`),
+      limit,
+    );
   }
 
   listComments(issueNumber, maxItems = MAX_LIST_ITEMS) {
@@ -150,4 +205,7 @@ class GitHubClient {
   }
 }
 
-module.exports = { GitHubClient, parseLinkHeader, PAGE_SIZE, MAX_LIST_ITEMS };
+module.exports = {
+  GitHubClient, parseLinkHeader, retryDelayMs,
+  PAGE_SIZE, MAX_LIST_ITEMS, MAX_RETRY_AFTER_MS,
+};

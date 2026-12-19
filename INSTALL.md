@@ -2,7 +2,7 @@
 
 ## 1. Add the caller workflow
 
-Copy `examples/caller-workflow.yml` from this repository to `.github/workflows/vempire-bot.yml` in **your** repository. It subscribes to issue, pull-request, workflow-run, and weekly schedule events with least-privilege permissions:
+Copy `examples/caller-workflow.yml` from this repository to `.github/workflows/vempire-bot.yml` in **your** repository. It subscribes to issue, pull-request, workflow-run, and a 30-minute schedule sweep (backfills missed welcomes/labels/merge thanks, plus stale reminders) with least-privilege permissions:
 
 ```yaml
 permissions:
@@ -16,7 +16,7 @@ If your CI workflow is not named `CI`, update the `workflow_run.workflows` list 
 
 ## 2. (Optional) Add configuration
 
-Copy `examples/vempire.config.example.json` to `.vempire.json` in your repository root. Without it, safe defaults are used (all deterministic features on, AI off).
+Copy `examples/vempire.config.example.json` to `.vempire.json` in your repository root. Without it, safe defaults are used (all deterministic features on, AI off). The example includes a `$schema` reference to `schema/vempire.schema.json` for editor autocomplete/validation.
 
 Recommended first step: set `"dryRun": true`, open a test issue and PR, read the workflow log to see exactly what would be posted, then set it back to `false`.
 
@@ -50,7 +50,13 @@ Any other OpenAI-compatible HTTPS provider works the same way — only the base 
 
 ## Fork pull requests
 
-Workflows triggered by `pull_request` from forks receive a read-only token, so comments/labels will not post there. This is a GitHub safety property. Do not work around it by checking out PR code under `pull_request_target`.
+Fork PRs are supported safely. The caller workflow uses `pull_request_target`, which runs in the base repository context so comments and labels can post on fork PRs. This is safe only under these rules, which the example workflow follows — do not weaken them:
+
+- Checkout is the **base/default branch only**, sparse (`.vempire.json` only), with `persist-credentials: false`.
+- Contributor head code is **never** checked out, installed, or executed; the bot reads the diff through the GitHub API only.
+- Never add a checkout of the PR head ref/SHA, and never run build/test scripts from the contributor's branch in this workflow.
+
+If you do not need fork PR comments, you may switch the trigger to plain `pull_request`; fork tokens there are read-only, so comments/labels will not post on fork PRs (a GitHub safety property).
 
 ## Disabling
 

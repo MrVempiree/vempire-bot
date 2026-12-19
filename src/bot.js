@@ -60,7 +60,13 @@ class VempireBot {
     }
     const safePayload = payload && typeof payload === 'object' ? payload : {};
     if (eventName === 'issues') await this.onIssue(safePayload);
-    else if (eventName === 'pull_request') await this.onPullRequest(safePayload);
+    // pull_request_target runs in the base repository context, so fork PRs
+    // get a writable token for comments/labels. It is handled exactly like
+    // pull_request: the diff is read through the API only and contributor
+    // head code is never checked out or executed (see caller workflow).
+    else if (eventName === 'pull_request' || eventName === 'pull_request_target') {
+      await this.onPullRequest(safePayload);
+    }
     else if (eventName === 'workflow_run') await this.onWorkflowRun(safePayload);
     else if (eventName === 'schedule') await this.onSchedule();
     else this.record({ type: 'ignored-event', eventName });
@@ -221,30 +227,155 @@ class VempireBot {
     }), 'ci-diagnosis');
   }
 
+  labelExists(repoLabels, label) {
+    return (repoLabels || []).some(
+      (l) => String(l.name || l).toLowerCase() === String(label).toLowerCase(),
+    );
+  }
+
+  // Apply only labels that exist in the repo and are not already present.
+  async applyLabels(number, wanted, repoLabels, currentLabels = []) {
+    const current = new Set((currentLabels || []).map((l) => String(l.name || l).toLowerCase()));
+    const toAdd = (wanted || []).filter(
+      (label) => this.labelExists(repoLabels, label) && !current.has(String(label).toLowerCase()),
+    );
+    if (toAdd.length === 0) return [];
+    await this.github.addLabels(number, toAdd);
+    this.record({ type: 'labels', issue: number, labels: toAdd, dryRun: this.github.dryRun });
+    return toAdd;
+  }
+
+  static byUpdatedDesc(items) {
+    return [...(items || [])].sort(
+      (a, b) => (Date.parse(b.updated_at || 0) || 0) - (Date.parse(a.updated_at || 0) || 0),
+    );
+  }
+
+  static isBotAuthor(item) {
+    return Boolean(item && item.user && item.user.type === 'Bot');
+  }
+
+  // Scheduled sweep (caller runs it every 30 minutes): backfill anything
+  // an event missed — welcomes and triage labels on recent open issues,
+  // welcomes and size labels on recent open PRs, merge thanks on recently
+  // merged PRs — plus stale reminders. Every comment is marker-guarded,
+  // every list is bounded by maxSweepItems (most recently updated first),
+  // and the per-run comment cap and dry-run mode apply throughout.
   async onSchedule() {
-    if (!this.config.features.stale) return;
-    const items = await this.github.listOpenIssues(this.config.thresholds.maxSweepItems).catch(() => []);
+    const features = this.config.features;
+    const cap = this.config.thresholds.maxSweepItems;
     const now = this.now();
     let checked = 0;
-    for (const item of (items || []).slice(0, this.config.thresholds.maxSweepItems)) {
+    const repoLabels = await this.github.listLabels().catch(() => []);
+
+    const openItems = VempireBot.byUpdatedDesc(
+      await this.github.listOpenIssues(cap).catch(() => []),
+    ).slice(0, cap);
+    const openIssues = openItems.filter((i) => i && !i.pull_request);
+
+    // Recent open issues: missing welcome + triage labels.
+    for (const issue of openIssues) {
       checked += 1;
-      if (!isStale(item.updated_at, now, this.config.thresholds.staleDays)) continue;
-      const kind = item.pull_request ? 'pull request' : 'issue';
-      const existing = await this.github.listComments(item.number).catch(() => []);
-      if (comments.hasAnyMarker(existing, 'stale')) {
-        this.record({ type: 'stale-already-reminded', issue: item.number });
-        continue;
-      }
-      const days = Math.floor((now.getTime() - Date.parse(item.updated_at)) / 86400000);
-      const posted = await this.postComment(item.number, comments.staleComment({ days, kind }), 'stale');
-      if (posted && this.config.labels.stale) {
-        const repoLabels = await this.github.listLabels().catch(() => []);
-        const exists = (repoLabels || []).some(
-          (l) => String(l.name || l).toLowerCase() === this.config.labels.stale.toLowerCase(),
-        );
-        if (exists) await this.github.addLabels(item.number, [this.config.labels.stale]);
+      if (VempireBot.isBotAuthor(issue)) continue;
+      try {
+        if (features.welcome || features.issueTriage) {
+          const existing = await this.github.listComments(issue.number).catch(() => []);
+          if (features.welcome && !comments.hasMarker(existing, 'welcome', 'issue')) {
+            await this.postComment(issue.number, comments.welcomeIssueComment({
+              author: issue.user && issue.user.login ? issue.user.login : 'contributor',
+              firstTime: isFirstTime(issue.author_association),
+            }), 'welcome-issue');
+          }
+        }
+        if (features.issueTriage) {
+          const category = classifyIssue(issue.title, issue.body);
+          const suggested = suggestLabels(category, this.config, repoLabels);
+          await this.applyLabels(issue.number, suggested, repoLabels, issue.labels);
+        }
+      } catch {
+        this.record({ type: 'sweep-error', issue: issue.number, kind: 'issue' });
       }
     }
+
+    // Recent open PRs: missing welcome + size label.
+    const openPrs = typeof this.github.listRecentPullRequests === 'function'
+      ? VempireBot.byUpdatedDesc(
+        await this.github.listRecentPullRequests('open', cap).catch(() => []),
+      ).slice(0, cap)
+      : [];
+    for (const pr of openPrs) {
+      checked += 1;
+      if (VempireBot.isBotAuthor(pr)) continue;
+      try {
+        if (features.welcome) {
+          const existing = await this.github.listComments(pr.number).catch(() => []);
+          if (!comments.hasMarker(existing, 'welcome', 'pr')) {
+            await this.postComment(pr.number, comments.welcomePrComment({
+              author: pr.user && pr.user.login ? pr.user.login : 'contributor',
+              firstTime: isFirstTime(pr.author_association),
+            }), 'welcome-pr');
+          }
+        }
+        if (features.sizeLabels) {
+          const current = (pr.labels || []).map((l) => String(l.name || l).toLowerCase());
+          const hasSize = current.some(
+            (name) => name.startsWith(this.config.labels.sizePrefix.toLowerCase()),
+          );
+          if (!hasSize) {
+            const files = await this.github.listPullFiles(pr.number).catch(() => []);
+            const label = sizeLabel(totalChangedLines(files), this.config.labels.sizePrefix);
+            if (this.labelExists(repoLabels, label)) {
+              await this.applyLabels(pr.number, [label], repoLabels, pr.labels);
+            } else {
+              this.record({ type: 'size-label-missing', issue: pr.number, label });
+            }
+          }
+        }
+      } catch {
+        this.record({ type: 'sweep-error', issue: pr.number, kind: 'pull-request' });
+      }
+    }
+
+    // Recently merged PRs: missing merge thanks.
+    if (features.mergeThanks && typeof this.github.listRecentPullRequests === 'function') {
+      const closedPrs = await this.github.listRecentPullRequests('closed', cap).catch(() => []);
+      const merged = VempireBot.byUpdatedDesc(
+        (closedPrs || []).filter((pr) => pr && pr.merged_at),
+      ).slice(0, cap);
+      for (const pr of merged) {
+        checked += 1;
+        if (VempireBot.isBotAuthor(pr)) continue;
+        try {
+          const existing = await this.github.listComments(pr.number).catch(() => []);
+          if (!comments.hasMarker(existing, 'merge-thanks', 'pr')) {
+            await this.postComment(pr.number, comments.mergeThanksComment({
+              author: pr.user && pr.user.login ? pr.user.login : 'contributor',
+            }), 'merge-thanks');
+          }
+        } catch {
+          this.record({ type: 'sweep-error', issue: pr.number, kind: 'merged-pull-request' });
+        }
+      }
+    }
+
+    // Stale reminders over the same bounded open list (issues + PRs).
+    if (features.stale) {
+      for (const item of openItems) {
+        if (!isStale(item.updated_at, now, this.config.thresholds.staleDays)) continue;
+        const kind = item.pull_request ? 'pull request' : 'issue';
+        const existing = await this.github.listComments(item.number).catch(() => []);
+        if (comments.hasAnyMarker(existing, 'stale')) {
+          this.record({ type: 'stale-already-reminded', issue: item.number });
+          continue;
+        }
+        const days = Math.floor((now.getTime() - Date.parse(item.updated_at)) / 86400000);
+        const posted = await this.postComment(item.number, comments.staleComment({ days, kind }), 'stale');
+        if (posted && this.config.labels.stale) {
+          await this.applyLabels(item.number, [this.config.labels.stale], repoLabels, item.labels);
+        }
+      }
+    }
+
     this.record({ type: 'sweep', checked });
   }
 }
