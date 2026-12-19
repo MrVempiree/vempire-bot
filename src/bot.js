@@ -12,6 +12,9 @@ const {
 } = require('./triage');
 const { diagnoseCiFailure } = require('./ci-diagnosis');
 const comments = require('./comments');
+const {
+  COMMANDS, parseCommand, isAuthorizedCommandUser, isBotComment,
+} = require('./commands');
 
 class RateLimiter {
   constructor(maxComments) {
@@ -68,6 +71,7 @@ class VempireBot {
       await this.onPullRequest(safePayload);
     }
     else if (eventName === 'workflow_run') await this.onWorkflowRun(safePayload);
+    else if (eventName === 'issue_comment') await this.onIssueComment(safePayload);
     else if (eventName === 'schedule') await this.onSchedule();
     else this.record({ type: 'ignored-event', eventName });
     return this.actions;
@@ -227,6 +231,249 @@ class VempireBot {
     }), 'ci-diagnosis');
   }
 
+  async onIssueComment(payload) {
+    if (payload.action !== 'created' || !payload.issue || !payload.comment) return;
+    if (!this.config.features.commands) {
+      this.record({ type: 'command-disabled', issue: payload.issue.number });
+      return;
+    }
+
+    const issue = payload.issue;
+    const comment = payload.comment;
+    if (isBotComment(comment)) {
+      this.record({ type: 'command-ignored-bot', issue: issue.number });
+      return;
+    }
+
+    const parsed = parseCommand(comment.body);
+    if (!parsed) return;
+
+    const commentId = comment.id === undefined || comment.id === null
+      ? 'unknown'
+      : String(comment.id);
+    let existing;
+    try {
+      existing = await this.github.listComments(issue.number);
+    } catch {
+      // Do not execute a command when duplicate protection cannot be
+      // checked; a later sweep/manual retry is safer than double-posting.
+      this.record({
+        type: 'command-duplicate-check-failed', issue: issue.number, command: parsed.name,
+      });
+      return;
+    }
+    if (comments.hasMarker(existing, 'command', commentId)
+      || comments.hasMarker(existing, 'security-scan', `command-${commentId}`)) {
+      this.record({
+        type: 'duplicate-skipped', kind: 'command', issue: issue.number, command: parsed.name,
+      });
+      return;
+    }
+
+    if (!isAuthorizedCommandUser(comment)) {
+      await this.postComment(
+        issue.number,
+        comments.commandRefusalComment({ commentId }),
+        'command-refusal',
+      );
+      this.record({
+        type: 'command-refused', issue: issue.number, command: parsed.name,
+        association: comment.author_association || 'NONE',
+      });
+      return;
+    }
+
+    if (!COMMANDS.includes(parsed.name)) {
+      await this.postComment(
+        issue.number,
+        comments.commandUnknownComment({ commentId, command: parsed.rawName }),
+        'command-unknown',
+      );
+      this.record({ type: 'command-unknown', issue: issue.number, command: parsed.name });
+      return;
+    }
+
+    this.record({ type: 'command', issue: issue.number, command: parsed.name });
+    if (parsed.name === 'help') {
+      await this.postComment(
+        issue.number,
+        comments.commandHelpComment({ commentId }),
+        'command-help',
+      );
+    } else if (parsed.name === 'config') {
+      await this.postComment(
+        issue.number,
+        comments.commandConfigComment({ commentId, config: this.config }),
+        'command-config',
+      );
+    } else if (parsed.name === 'scan') {
+      await this.runScanCommand(issue, commentId);
+    } else if (parsed.name === 'summary') {
+      await this.runSummaryCommand(issue, commentId);
+    } else if (parsed.name === 'stale') {
+      await this.runStaleCommand(issue, commentId);
+    } else if (parsed.name === 'sweep') {
+      await this.runSweepCommand(issue, commentId);
+    }
+  }
+
+  async runScanCommand(issue, commentId) {
+    if (!issue.pull_request) {
+      await this.postComment(issue.number, comments.commandNoticeComment({
+        commentId,
+        title: 'Scan needs a pull request',
+        lines: ['Run `/vempire scan` in a pull request comment to re-run the deterministic security scan.'],
+      }), 'command-scan-not-pr');
+      return;
+    }
+    if (!this.config.features.securityScan) {
+      await this.postComment(issue.number, comments.commandNoticeComment({
+        commentId,
+        title: 'Security scan is disabled',
+        lines: ['Enable `features.securityScan` in `.vempire.json` to use `/vempire scan`.'],
+      }), 'command-scan-disabled');
+      return;
+    }
+
+    let pr = null;
+    if (typeof this.github.getPullRequest === 'function') {
+      pr = await this.github.getPullRequest(issue.number).catch(() => null);
+    }
+    const headSha = pr && pr.head && pr.head.sha ? pr.head.sha : 'unknown';
+    const files = await this.github.listPullFiles(issue.number).catch(() => []);
+    const analysis = analyzePullRequest(files);
+    await this.postComment(issue.number, comments.securitySummaryComment({
+      analysis,
+      headSha,
+      markerKey: `command-${commentId}`,
+    }), 'command-scan');
+    this.record({
+      type: 'command-scan', issue: issue.number, score: analysis.score, level: analysis.level,
+    });
+  }
+
+  async runSummaryCommand(issue, commentId) {
+    const cap = this.config.thresholds.maxSweepItems;
+    const [openItems, openPrs, closedPrs] = await Promise.all([
+      this.github.listOpenIssues(cap).catch(() => []),
+      typeof this.github.listRecentPullRequests === 'function'
+        ? this.github.listRecentPullRequests('open', cap).catch(() => [])
+        : Promise.resolve([]),
+      typeof this.github.listRecentPullRequests === 'function'
+        ? this.github.listRecentPullRequests('closed', cap).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    const safeOpenItems = Array.isArray(openItems) ? openItems : [];
+    const safeOpenPrs = Array.isArray(openPrs) ? openPrs : [];
+    const safeClosedPrs = Array.isArray(closedPrs) ? closedPrs : [];
+    const openIssues = safeOpenItems.filter((item) => item && !item.pull_request);
+    const merged = safeClosedPrs.filter((pr) => pr && pr.merged_at);
+    const now = this.now();
+    const staleItems = safeOpenItems.filter(
+      (item) => item && isStale(item.updated_at, now, this.config.thresholds.staleDays),
+    ).length;
+    const recent = VempireBot.byUpdatedDesc([
+      ...openIssues.map((item) => ({ ...item, kind: 'issue' })),
+      ...safeOpenPrs.map((item) => ({ ...item, kind: 'pull request' })),
+      ...merged.map((item) => ({ ...item, kind: 'merged pull request' })),
+    ]).slice(0, 5).map((item) => ({
+      number: item.number,
+      title: item.title,
+      kind: item.kind,
+    }));
+
+    await this.postComment(issue.number, comments.commandSummaryComment({
+      commentId,
+      summary: {
+        openIssues: openIssues.length,
+        openPullRequests: safeOpenPrs.length
+          || safeOpenItems.filter((item) => item && item.pull_request).length,
+        recentlyMerged: merged.length,
+        staleItems,
+        checkedLimit: cap,
+        recent,
+      },
+    }), 'command-summary');
+  }
+
+  async runStaleCommand(issue, commentId) {
+    if (!this.config.features.stale) {
+      await this.postComment(issue.number, comments.commandNoticeComment({
+        commentId,
+        title: 'Stale check is disabled',
+        lines: ['Enable `features.stale` in `.vempire.json` to use `/vempire stale`.'],
+      }), 'command-stale-disabled');
+      return;
+    }
+    const cap = this.config.thresholds.maxSweepItems;
+    const [openItems, repoLabels] = await Promise.all([
+      this.github.listOpenIssues(cap).catch(() => []),
+      this.github.listLabels().catch(() => []),
+    ]);
+    const result = await this.runStaleCheck(
+      VempireBot.byUpdatedDesc(openItems).slice(0, cap),
+      repoLabels,
+    );
+    await this.postComment(issue.number, comments.commandNoticeComment({
+      commentId,
+      title: 'Stale check complete',
+      lines: [
+        `Checked **${result.checked}** open items; found **${result.stale}** stale, posted **${result.reminded}** new reminder(s), and skipped **${result.alreadyReminded}** already reminded item(s).`,
+      ],
+    }), 'command-stale');
+    this.record({ type: 'command-stale', issue: issue.number, ...result });
+  }
+
+  async runSweepCommand(issue, commentId) {
+    const before = this.actions.length;
+    await this.onSchedule();
+    const sweep = [...this.actions.slice(before)].reverse()
+      .find((action) => action.type === 'sweep');
+    await this.postComment(issue.number, comments.commandNoticeComment({
+      commentId,
+      title: 'Sweep complete',
+      lines: [
+        `Checked **${sweep ? sweep.checked : 0}** recent items. Duplicate markers, feature toggles, dry-run mode, and the per-run comment cap were respected.`,
+      ],
+    }), 'command-sweep');
+    this.record({
+      type: 'command-sweep', issue: issue.number, checked: sweep ? sweep.checked : 0,
+    });
+  }
+
+  async runStaleCheck(openItems, repoLabels) {
+    const now = this.now();
+    const result = {
+      checked: 0, stale: 0, reminded: 0, alreadyReminded: 0,
+    };
+    for (const item of openItems || []) {
+      if (!item) continue;
+      result.checked += 1;
+      if (!isStale(item.updated_at, now, this.config.thresholds.staleDays)) continue;
+      result.stale += 1;
+      const kind = item.pull_request ? 'pull request' : 'issue';
+      const existing = await this.github.listComments(item.number).catch(() => []);
+      if (comments.hasAnyMarker(existing, 'stale')) {
+        result.alreadyReminded += 1;
+        this.record({ type: 'stale-already-reminded', issue: item.number });
+        continue;
+      }
+      const days = Math.floor((now.getTime() - Date.parse(item.updated_at)) / 86400000);
+      const posted = await this.postComment(
+        item.number,
+        comments.staleComment({ days, kind }),
+        'stale',
+      );
+      if (posted) {
+        result.reminded += 1;
+        if (this.config.labels.stale) {
+          await this.applyLabels(item.number, [this.config.labels.stale], repoLabels, item.labels);
+        }
+      }
+    }
+    return result;
+  }
+
   labelExists(repoLabels, label) {
     return (repoLabels || []).some(
       (l) => String(l.name || l).toLowerCase() === String(label).toLowerCase(),
@@ -264,7 +511,6 @@ class VempireBot {
   async onSchedule() {
     const features = this.config.features;
     const cap = this.config.thresholds.maxSweepItems;
-    const now = this.now();
     let checked = 0;
     const repoLabels = await this.github.listLabels().catch(() => []);
 
@@ -359,22 +605,7 @@ class VempireBot {
     }
 
     // Stale reminders over the same bounded open list (issues + PRs).
-    if (features.stale) {
-      for (const item of openItems) {
-        if (!isStale(item.updated_at, now, this.config.thresholds.staleDays)) continue;
-        const kind = item.pull_request ? 'pull request' : 'issue';
-        const existing = await this.github.listComments(item.number).catch(() => []);
-        if (comments.hasAnyMarker(existing, 'stale')) {
-          this.record({ type: 'stale-already-reminded', issue: item.number });
-          continue;
-        }
-        const days = Math.floor((now.getTime() - Date.parse(item.updated_at)) / 86400000);
-        const posted = await this.postComment(item.number, comments.staleComment({ days, kind }), 'stale');
-        if (posted && this.config.labels.stale) {
-          await this.applyLabels(item.number, [this.config.labels.stale], repoLabels, item.labels);
-        }
-      }
-    }
+    if (features.stale) await this.runStaleCheck(openItems, repoLabels);
 
     this.record({ type: 'sweep', checked });
   }

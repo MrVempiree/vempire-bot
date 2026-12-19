@@ -63,6 +63,12 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 **CI failure diagnosis**
 - Reads job/step metadata (never pretends to read logs) and posts labelled hypotheses with next checks
 
+**Maintainer commands**
+- Comment one fixed command on an issue or PR: `/vempire help`, `/vempire scan`, `/vempire sweep`, `/vempire summary`, `/vempire stale`, or `/vempire config`
+- `scan` re-runs the deterministic security summary on the PR where it is commented; `sweep` and `stale` run the bounded checks immediately; `summary` reports recent repository activity; `config` shows effective non-secret settings
+- Only `OWNER`, `MEMBER`, and `COLLABORATOR` commenters can run commands. Other users receive a polite refusal, bot comments are ignored, and each command comment is duplicate-protected by its comment ID
+- Command arguments are never interpreted and command text is never executed as shell or code
+
 **Optional AI (off by default)**
 - Any OpenAI-compatible HTTPS endpoint; requires base URL **and** model **and** API key, otherwise AI is silently off
 - Issue summaries and PR review with a **second verification pass** — optionally on a separate verifier model (`ai-verifier-model`), so a different model challenges the first pass; empty reuses the primary model
@@ -75,6 +81,7 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 
 - **Never checks out or executes contributor PR code.** Diffs are read through the GitHub API only. The caller workflow uses `pull_request_target` so fork PRs can be commented on, but checks out only the base/default branch (sparse, config file only, `persist-credentials: false`) — never the contributor's head code.
 - **Assistive only:** no approve / request-changes / merge / close / assign / source edits.
+- **Fixed maintainer commands only:** `/vempire` commands require owner/member/collaborator association, use a hard-coded command list, and never pass comment text to a shell or code runner.
 - **Least privilege:** `contents: read`, `issues: write`, `pull-requests: write`, `actions: read`.
 - **Duplicate protection:** every comment carries a hidden marker; re-runs and new pushes (same SHA) do not re-post.
 - **Rate limits:** per-run comment cap, inline-finding cap, and sweep cap, all configurable. PR files, comments, and labels are read with Link-header pagination up to a 300-item hard cap, so large PRs are not truncated at the first 100.
@@ -102,7 +109,7 @@ Unknown keys are ignored, invalid values fall back to safe defaults with a warni
   "features": {
     "welcome": true, "mergeThanks": true, "stale": true,
     "sizeLabels": true, "relatedIssues": true, "securityScan": true,
-    "issueTriage": true, "ciDiagnosis": true,
+    "issueTriage": true, "ciDiagnosis": true, "commands": true,
     "aiIssue": false, "aiReview": false
   },
   "thresholds": {

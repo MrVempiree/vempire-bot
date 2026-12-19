@@ -16,6 +16,7 @@ const DEFAULT_CONFIG = Object.freeze({
     securityScan: true,
     issueTriage: true,
     ciDiagnosis: true,
+    commands: true,
     aiIssue: false,
     aiReview: false,
   }),

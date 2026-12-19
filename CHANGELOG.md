@@ -2,6 +2,10 @@
 
 All notable changes to Vempire Bot are documented here.
 
+## [Unreleased]
+
+- Maintainer command interface via `issue_comment`: `/vempire help`, `scan`, `sweep`, `summary`, `stale`, and `config`. Fixed command list only; owner/member/collaborator authorization, polite refusal for others, bot-comment ignore, per-comment duplicate markers, and existing caps/dry-run respected. Command text is never executed as shell or code.
+
 ## [0.3.0] - 2026-12-19
 
 - Safe fork PR support: caller workflow uses `pull_request_target` with base/default-branch sparse checkout only (`persist-credentials: false`); contributor head code is never checked out or executed, diffs are API-only. Plain `pull_request` remains a documented alternative.

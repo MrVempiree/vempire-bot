@@ -13,6 +13,7 @@
     "aiIssue": false,
     "aiReview": false,
     "ciDiagnosis": true,
+    "commands": true,
     "issueTriage": true,
     "mergeThanks": true,
     "relatedIssues": true,

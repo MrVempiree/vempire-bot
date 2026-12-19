@@ -39,6 +39,10 @@ class FixtureGitHub {
     ];
   }
 
+  async getPullRequest() {
+    return { number: 22, head: { sha: 'deadbeefcafe' } };
+  }
+
   async listRecentPullRequests(state) {
     if (state === 'closed') {
       return [{
@@ -105,6 +109,24 @@ async function run() {
   const sweepBot = new VempireBot({ config, github, now: () => new Date('2026-12-19T00:00:00Z') });
   await sweepBot.handleEvent('schedule', {});
   bot.actions.push(...sweepBot.actions);
+
+  console.log('=== Fixture 5: maintainer command ===');
+  const commandBot = new VempireBot({ config, github, now: () => new Date('2026-12-19T00:00:00Z') });
+  await commandBot.handleEvent('issue_comment', {
+    action: 'created',
+    issue: {
+      number: 22,
+      title: 'Add redirect helper',
+      pull_request: { url: 'https://api.github.com/example/repo/pulls/22' },
+    },
+    comment: {
+      id: 500,
+      body: '/vempire scan',
+      author_association: 'OWNER',
+      user: { login: 'maintainer', type: 'User' },
+    },
+  });
+  bot.actions.push(...commandBot.actions);
 
   console.log('\n=== Actions taken (dry-run) ===');
   console.log(JSON.stringify(bot.actions, null, 2));

@@ -2,7 +2,7 @@
 
 ## 1. Add the caller workflow
 
-Copy `examples/caller-workflow.yml` from this repository to `.github/workflows/vempire-bot.yml` in **your** repository. It subscribes to issue, pull-request, workflow-run, and a 30-minute schedule sweep (backfills missed welcomes/labels/merge thanks, plus stale reminders) with least-privilege permissions:
+Copy `examples/caller-workflow.yml` from this repository to `.github/workflows/vempire-bot.yml` in **your** repository. It subscribes to issue, issue-comment, pull-request, workflow-run, and a 30-minute schedule sweep (backfills missed welcomes/labels/merge thanks, plus stale reminders) with least-privilege permissions:
 
 ```yaml
 permissions:
@@ -47,6 +47,19 @@ ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
 ```
 
 Any OpenAI-compatible HTTPS provider works the same way — only the base URL and model names change.
+
+## Maintainer commands
+
+After installing the caller workflow, a repository owner, member, or collaborator can comment one fixed command on an issue or pull request:
+
+- `/vempire help` — list commands
+- `/vempire scan` — re-run the deterministic security scan on that pull request
+- `/vempire sweep` — run the bounded backfill/stale sweep now
+- `/vempire summary` — show open issue/PR counts and recent activity
+- `/vempire stale` — run only the stale-item check now
+- `/vempire config` — show effective non-secret configuration
+
+The command must be the first non-empty line of the comment. Arguments are ignored. Comments from other associations receive a polite refusal and do not execute; bot comments and edited comments are ignored. Each command comment ID is marker-protected against duplicate execution, and the configured comment cap, sweep cap, feature toggles, and dry-run mode still apply. Command text is never passed to a shell or code runner. Disable commands with `"features": { "commands": false }` in `.vempire.json`.
 
 ## Fork pull requests
 

@@ -186,6 +186,10 @@ class GitHubClient {
     return this.request('POST', this.repoPath(`/issues/${issueNumber}/labels`), { labels });
   }
 
+  getPullRequest(prNumber) {
+    return this.request('GET', this.repoPath(`/pulls/${prNumber}`));
+  }
+
   listPullFiles(prNumber, maxItems = MAX_LIST_ITEMS) {
     return this.listPaginated(this.repoPath(`/pulls/${prNumber}/files`), maxItems);
   }

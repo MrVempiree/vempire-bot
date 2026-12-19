@@ -70,9 +70,9 @@ function staleComment({ days, kind }) {
 
 const LEVEL_EMOJI = { low: '🟢', medium: '🟡', high: '🟠', critical: '🔴' };
 
-function securitySummaryComment({ analysis, headSha }) {
+function securitySummaryComment({ analysis, headSha, markerKey }) {
   const lines = [
-    marker('security-scan', headSha || 'pr'),
+    marker('security-scan', markerKey || headSha || 'pr'),
     `## ${LEVEL_EMOJI[analysis.level] || '🟢'} Vempire Bot security summary`,
     '',
     `**Risk score:** ${analysis.score}/100 (**${analysis.level}**) — deterministic checks on the diff only; no contributor code was executed.`,
@@ -164,6 +164,117 @@ function aiIssueComment({ summary, category }) {
   ].filter(Boolean).join('\n');
 }
 
+function commandMarker(commentId) {
+  return marker('command', commentId || 'unknown');
+}
+
+function commandHelpComment({ commentId }) {
+  return [
+    commandMarker(commentId),
+    '### 🛡️ Vempire Bot commands',
+    '',
+    'Maintainers can comment one fixed command:',
+    '',
+    '- `/vempire help` — show this help',
+    '- `/vempire scan` — re-run the security scan on this pull request',
+    '- `/vempire sweep` — run the bounded backfill and stale sweep now',
+    '- `/vempire summary` — show open issue/PR counts and recent activity',
+    '- `/vempire stale` — run only the stale-item check now',
+    '- `/vempire config` — show the effective non-secret configuration',
+    '',
+    'Only repository owners, members, and collaborators can run commands. Command text is never executed as shell or code.',
+    '',
+    '<sub>Posted by Vempire Bot.</sub>',
+  ].join('\n');
+}
+
+function commandRefusalComment({ commentId }) {
+  return [
+    commandMarker(commentId),
+    '🛡️ Sorry — Vempire Bot commands can only be run by a repository owner, member, or collaborator.',
+    '',
+    '<sub>Posted by Vempire Bot.</sub>',
+  ].join('\n');
+}
+
+function commandUnknownComment({ commentId, command }) {
+  const safeCommand = String(command || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 40) || 'unknown';
+  return [
+    commandMarker(commentId),
+    `🛡️ Unknown Vempire Bot command: \`/vempire ${safeCommand}\`.`,
+    '',
+    'Run `/vempire help` to see the fixed command list.',
+    '',
+    '<sub>Posted by Vempire Bot.</sub>',
+  ].join('\n');
+}
+
+function commandNoticeComment({ commentId, title, lines }) {
+  return [
+    commandMarker(commentId),
+    `### 🛡️ ${title}`,
+    '',
+    ...(lines || []),
+    '',
+    '<sub>Posted by Vempire Bot.</sub>',
+  ].join('\n');
+}
+
+function safeTitle(value) {
+  return String(value || '(untitled)')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/@/g, '@\u200b')
+    .replace(/([\\`*_{}[\]()#+\-.!|<>])/g, '\\$1')
+    .slice(0, 140);
+}
+
+function commandSummaryComment({ commentId, summary }) {
+  const lines = [
+    commandMarker(commentId),
+    '### 🛡️ Vempire Bot repository summary',
+    '',
+    `- Open issues: **${summary.openIssues}**`,
+    `- Open pull requests: **${summary.openPullRequests}**`,
+    `- Recently merged pull requests in the checked window: **${summary.recentlyMerged}**`,
+    `- Stale open items in the checked window: **${summary.staleItems}**`,
+    `- Checked up to **${summary.checkedLimit}** recent items per list`,
+  ];
+  if (summary.recent.length > 0) {
+    lines.push('', '#### Recent activity', '');
+    for (const item of summary.recent) {
+      lines.push(`- #${item.number} ${item.kind}: ${safeTitle(item.title)}`);
+    }
+  }
+  lines.push('', '<sub>Posted by Vempire Bot. Counts are bounded by the configured sweep limit.</sub>');
+  return lines.join('\n');
+}
+
+function commandConfigComment({ commentId, config }) {
+  const enabledFeatures = Object.entries(config.features)
+    .filter(([, enabled]) => enabled)
+    .map(([name]) => name);
+  const disabledFeatures = Object.entries(config.features)
+    .filter(([, enabled]) => !enabled)
+    .map(([name]) => name);
+  return [
+    commandMarker(commentId),
+    '### 🛡️ Vempire Bot effective configuration',
+    '',
+    `- Enabled: **${config.enabled ? 'yes' : 'no'}**`,
+    `- Dry run: **${config.dryRun ? 'yes' : 'no'}**`,
+    `- Enabled features: ${enabledFeatures.length ? enabledFeatures.map((name) => `\`${name}\``).join(', ') : 'none'}`,
+    `- Disabled features: ${disabledFeatures.length ? disabledFeatures.map((name) => `\`${name}\``).join(', ') : 'none'}`,
+    `- Stale threshold: **${config.thresholds.staleDays} days**`,
+    `- Comment cap per run: **${config.thresholds.maxCommentsPerRun}**`,
+    `- Inline finding cap: **${config.thresholds.maxInlineFindings}**`,
+    `- Sweep item cap: **${config.thresholds.maxSweepItems}**`,
+    '',
+    'Secrets, tokens, endpoints, and provider settings are intentionally not shown.',
+    '',
+    '<sub>Posted by Vempire Bot.</sub>',
+  ].join('\n');
+}
+
 module.exports = {
   marker,
   hasMarker,
@@ -177,4 +288,11 @@ module.exports = {
   ciDiagnosisComment,
   aiReviewComment,
   aiIssueComment,
+  commandMarker,
+  commandHelpComment,
+  commandRefusalComment,
+  commandUnknownComment,
+  commandNoticeComment,
+  commandSummaryComment,
+  commandConfigComment,
 };
