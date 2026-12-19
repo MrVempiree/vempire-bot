@@ -11,6 +11,17 @@ Vempire Bot welcomes contributors, triages issues, and — its main differentiat
 
 > **Validation status (honest):** covered by an automated test suite with a mocked GitHub API, a local dry-run simulation, and green CI on Node 20/22. It is installed on its own repository. Treat the first live run on a new repository as a trial: start with `dryRun: true`.
 
+## Web dashboard
+
+Use Vempire Bot from your browser: **https://mrvempiree.github.io/vempire-bot/**
+
+- **Config builder** — toggle features and thresholds, download a ready `.vempire.json`
+- **Workflow generator** — copy/download the caller workflow (safe fork-PR setup, 30-minute sweep)
+- **Risk score demo** — preview how PR risk scoring reasons about changed files
+- **Command Center** — copy `/vempire help|scan|sweep|summary|stale|config` commands to paste as issue/PR comments (owner/member only)
+
+The dashboard is fully static: no backend, no secrets, nothing you type leaves your browser.
+
 ## Live proof
 
 - **CI green:** the badge above links to the live workflow runs on this repository (Node 20 and 22).

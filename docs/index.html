@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vempire Bot — security-first GitHub automation</title>
+<meta name="description" content="Vempire Bot: security-first GitHub automation. PR risk scan, issue triage, CI diagnosis and community welcomes. Configure it in your browser, install in 2 minutes.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#top"><span class="mark">V</span> Vempire Bot</a>
+  <nav>
+    <a href="#config">Config builder</a>
+    <a href="#workflow">Workflow</a>
+    <a href="#demo">Risk demo</a>
+    <a href="#commands">Command Center</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/MrVempiree/vempire-bot">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <p class="eyebrow">Security-first GitHub automation · by Lavish Gangwar</p>
+    <h1>Your repo, guarded<br>by <span class="grad">Vempire Bot</span>.</h1>
+    <p class="lede">PR risk scan with a 0–100 score, issue triage, CI failure diagnosis and
+    community welcomes — running in GitHub Actions. No server, no bundled model,
+    and contributor code is never executed.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Install in 2 minutes</a>
+      <a class="btn" href="https://github.com/MrVempiree/vempire-bot">View repository</a>
+      <a class="btn" href="https://github.com/MrVempiree/vempire-bot/releases/tag/v0.3.0">Release v0.3.0</a>
+    </div>
+    <ul class="stats">
+      <li><strong>134</strong><span>automated tests</span></li>
+      <li><strong>0</strong><span>runtime dependencies</span></li>
+      <li><strong>30 min</strong><span>sweep interval</span></li>
+      <li><strong>MIT</strong><span>license</span></li>
+    </ul>
+  </section>
+
+  <section class="cards">
+    <article><h3>🛡️ PR security scan</h3><p>Secret patterns, XSS/SQLi/SSRF sinks, auth and workflow changes scored 0–100 with reasons and a reviewer checklist. Secret values are never echoed.</p></article>
+    <article><h3>🏷️ Issue triage</h3><p>Classifies security, bug, docs and questions, suggests labels that already exist in your repo, and asks for missing reproduction steps.</p></article>
+    <article><h3>🔧 CI diagnosis</h3><p>Reads failed job/step metadata and posts labelled hypotheses with next checks — never claims to have read logs it did not receive.</p></article>
+    <article><h3>👋 Community</h3><p>First-time contributor welcomes, merge thanks, size labels and one-time stale reminders. Assistive only: it never merges or approves.</p></article>
+  </section>
+
+  <section id="config" class="panel">
+    <h2>1 · Config builder</h2>
+    <p class="hint">Pick your features. Your <code>.vempire.json</code> updates live — copy it or download it into your repository root.</p>
+    <div class="grid">
+      <div>
+        <h3>Features</h3>
+        <div id="toggles" class="toggles"></div>
+        <h3>Thresholds</h3>
+        <label class="range">Stale after <output id="staleDaysOut">30</output> days
+          <input type="range" id="staleDays" min="1" max="365" value="30"></label>
+        <label class="range">Max comments per run <output id="maxCommentsOut">10</output>
+          <input type="range" id="maxComments" min="0" max="100" value="10"></label>
+        <label class="range">Sweep items checked <output id="maxSweepOut">50</output>
+          <input type="range" id="maxSweep" min="1" max="200" value="50"></label>
+        <label class="range">Max inline findings <output id="maxInlineOut">10</output>
+          <input type="range" id="maxInline" min="0" max="50" value="10"></label>
+        <label class="check"><input type="checkbox" id="dryRun"> Dry-run mode (log actions, post nothing)</label>
+      </div>
+      <div>
+        <div class="codehead"><span>.vempire.json</span>
+          <span><button id="copyConfig" type="button">Copy</button>
+          <button id="downloadConfig" type="button">Download</button></span></div>
+        <pre id="configOut" aria-live="polite"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="workflow" class="panel">
+    <h2>2 · Workflow generator</h2>
+    <p class="hint">Save this as <code>.github/workflows/vempire-bot.yml</code> in your repository.
+    Fork PRs are handled safely: only your base branch config is checked out, contributor code is never run.</p>
+    <label class="check"><input type="checkbox" id="aiEnabled"> Enable optional AI review (bring your own provider, key stays in GitHub Secrets)</label>
+    <div id="aiFields" hidden>
+      <label>Provider base URL <input id="aiBaseUrl" type="url" placeholder="https://your-provider.example/v1"></label>
+      <label>Model name <input id="aiModel" type="text" placeholder="your-model-name"></label>
+      <p class="hint">The key is referenced only as <code>secrets.VEMPIRE_AI_API_KEY</code>. Never paste a real key into this page or the workflow file.</p>
+    </div>
+    <div class="codehead"><span>.github/workflows/vempire-bot.yml</span>
+      <span><button id="copyWorkflow" type="button">Copy</button>
+      <button id="downloadWorkflow" type="button">Download</button></span></div>
+    <pre id="workflowOut" aria-live="polite"></pre>
+  </section>
+
+  <section id="demo" class="panel">
+    <h2>3 · Risk score demo</h2>
+    <p class="hint">Demo only — this runs a small heuristic in your browser. The real scan reads the full diff inside GitHub Actions.</p>
+    <label>PR title <input id="demoTitle" type="text" value="Add payment webhook handler"></label>
+    <label>Changed files (one per line)
+      <textarea id="demoFiles" rows="6">src/payments/webhook.js
+src/auth/session.js
+.github/workflows/deploy.yml
+package.json</textarea></label>
+    <label class="range">Warn me at score <output id="riskThresholdOut">50</output>+
+      <input type="range" id="riskThreshold" min="0" max="100" value="50"></label>
+    <button id="runDemo" class="btn primary" type="button">Score this PR</button>
+    <div id="demoResult" aria-live="polite"></div>
+  </section>
+
+  <section id="commands" class="panel">
+    <h2>4 · Command Center</h2>
+    <p class="hint">Control Vempire Bot from any issue or PR in a repository where it is installed.
+    Pick a command, copy it, and paste it as a comment there.</p>
+    <label>Command
+      <select id="commandSelect">
+        <option value="help">/vempire help — list commands</option>
+        <option value="scan">/vempire scan — re-run PR security scan</option>
+        <option value="sweep">/vempire sweep — backfill welcomes/labels</option>
+        <option value="summary">/vempire summary — bot activity summary</option>
+        <option value="stale">/vempire stale — stale reminders</option>
+        <option value="config">/vempire config — show active config</option>
+      </select></label>
+    <div class="codehead"><span>Paste this as a GitHub comment</span>
+      <span><button id="copyCommand" type="button">Copy command</button></span></div>
+    <pre id="commandOut" aria-live="polite"></pre>
+    <p id="commandDesc" class="hint"></p>
+    <ul class="safety">
+      <li>Only the <strong>repository owner and members/collaborators</strong> can run commands — comments from anyone else are ignored.</li>
+      <li>Commands never merge, approve or close anything, and never run contributor code.</li>
+      <li>No command can reveal secrets or keys; <code>/vempire config</code> shows settings only.</li>
+    </ul>
+  </section>
+
+  <section id="install" class="panel">
+    <h2>Install in 2 minutes</h2>
+    <ol class="steps">
+      <li>Download <code>.vempire.json</code> above and commit it to your repository root.</li>
+      <li>Download the workflow above and commit it as <code>.github/workflows/vempire-bot.yml</code>.</li>
+      <li>Open a test issue or PR — Vempire Bot comments within a minute. The 30-minute sweep backfills anything missed.</li>
+      <li>Optional AI: add your key as the repository secret <code>VEMPIRE_AI_API_KEY</code> (Settings → Secrets and variables → Actions). Without it, every deterministic feature still works.</li>
+    </ol>
+    <h3>Safety model</h3>
+    <ul class="safety">
+      <li>Contributor code is <strong>never</strong> checked out, installed or executed — diffs are read through the GitHub API only.</li>
+      <li>Assistive only: no auto-merge, no approve/request-changes, no closing issues.</li>
+      <li>Least-privilege permissions: comment and label only, no contents write.</li>
+      <li>Duplicate markers and per-run caps stop repeat comments; dry-run mode previews everything.</li>
+      <li>No secrets are stored on this page — everything you type stays in your browser.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Vempire Bot by <a href="https://github.com/MrVempiree">Lavish Gangwar</a> · MIT ·
+  <a href="https://github.com/MrVempiree/vempire-bot">github.com/MrVempiree/vempire-bot</a></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
