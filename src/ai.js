@@ -9,6 +9,7 @@
 const { redactSecrets, isSecretFilePath } = require('./redact');
 const { parseAddedLines } = require('./diff');
 const { aiIsConfigured, isValidModelName } = require('./config');
+const { validateProviderUrl, wrapUntrusted, profileSettings, UsageAccountant, structuredLog } = require('./guard');
 
 function buildDiffText(files, maxChars) {
   const parts = [];
@@ -90,7 +91,9 @@ class AiClient {
     this.config = config;
     this.env = env;
     this.fetchImpl = fetchImpl;
-    this.enabled = aiIsConfigured(config, env);
+    this.enabled = aiIsConfigured(config, env) && validateProviderUrl(config.ai.baseUrl).ok;
+    this.profile = profileSettings(config.ai && config.ai.profile);
+    this.usage = new UsageAccountant(config.ai && config.ai.costPer1kTokens);
   }
 
   // Second-pass model: the optional verifier model when set and valid
@@ -128,6 +131,7 @@ class AiClient {
           const content = data && data.choices && data.choices[0] && data.choices[0].message
             ? data.choices[0].message.content
             : null;
+          this.usage.record(data && data.usage);
           return typeof content === 'string' ? content : null;
         }
         if ((response.status === 429 || response.status >= 500) && attempt === 0) continue;
@@ -146,21 +150,23 @@ class AiClient {
 
   async reviewPullRequest({ title, files }) {
     if (!this.enabled) return null;
-    const diffText = buildDiffText(files, this.config.thresholds.maxDiffChars);
+    const diffText = buildDiffText(files, Math.min(this.config.thresholds.maxDiffChars, this.profile.maxDiffChars));
     if (!diffText) return null;
     const system = 'You are a careful code reviewer. Reply with JSON only: {"summary": string, "confidence": number 0..1, "findings": [{"path": string, "line": number, "severity": "low|medium|high|critical", "message": string}]}. Only report findings on added lines shown in the diff.';
     const first = await this.chat([
       { role: 'system', content: system },
-      { role: 'user', content: `Pull request title: ${redactSecrets(title || '')}\n\nDiff:\n${diffText}` },
+      { role: 'user', content: wrapUntrusted('pull-request', `Title: ${title || ''}\n\nDiff:\n${diffText}`) },
     ]);
     const firstPass = validateAiReview(first, files, this.config.thresholds.aiConfidence);
     if (!firstPass) return null;
+    if (!this.profile.verify) return firstPass;
     // Second verification pass: a separate verifier model when configured,
     // otherwise the primary model challenges its own findings.
     const second = await this.chat([
       { role: 'system', content: system },
       { role: 'user', content: `Verify this review against the diff. Keep only findings that are definitely correct and on added lines. Reply with the same JSON shape.\n\nReview: ${JSON.stringify(firstPass)}\n\nDiff:\n${diffText}` },
     ], this.verifierModel());
+    if (!this.profile.verify) return firstPass;
     const verified = validateAiReview(second, files, this.config.thresholds.aiConfidence);
     return verified || null; // no silent downgrade: unverified AI output is dropped
   }
@@ -169,10 +175,10 @@ class AiClient {
     if (!this.enabled) return null;
     const content = await this.chat([
       { role: 'system', content: 'Summarise the GitHub issue. Reply with JSON only: {"summary": string, "category": string, "confidence": number 0..1}.' },
-      { role: 'user', content: `Title: ${redactSecrets(title || '')}\n\nBody:\n${redactSecrets(String(body || '').slice(0, 8000))}` },
+      { role: 'user', content: wrapUntrusted('issue', `Title: ${title || ''}\n\nBody:\n${String(body || '').slice(0, 8000)}`) },
     ]);
     return validateAiIssue(content, this.config.thresholds.aiConfidence);
   }
 }
 
-module.exports = { AiClient, buildDiffText, extractJson, validateAiReview, validateAiIssue };
+module.exports = { AiClient, buildDiffText, extractJson, validateAiReview, validateAiIssue, structuredLog };

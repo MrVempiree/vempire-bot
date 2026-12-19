@@ -170,3 +170,8 @@ npm run simulate  # dry-run fixture simulation, prints would-be comments
 ## License
 
 MIT © Lavish Gangwar. See [LICENSE](LICENSE).
+
+
+## v0.6 safety
+
+Provider URLs are SSRF-guarded (private/metadata/localhost blocked), issue/PR text is wrapped as untrusted data with prompt-injection detection, secret redaction covers JWT/cloud/npm/payment/basic-auth keys, review profiles `fast|balanced|deep|security` via `ai.profile`, and run summaries include token/cost accounting.

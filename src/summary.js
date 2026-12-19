@@ -26,7 +26,7 @@ function classify(action) {
   return 'taken';
 }
 
-function buildRunSummary({ eventName = 'unknown', dryRun = false, aiEnabled = false, actions = [] } = {}) {
+function buildRunSummary({ eventName = 'unknown', dryRun = false, aiEnabled = false, actions = [], usage = null } = {}) {
   const list = Array.isArray(actions) ? actions : [];
   const counts = { taken: 0, skipped: 0, errors: 0 };
   for (const action of list) counts[classify(action)] += 1;
@@ -38,6 +38,7 @@ function buildRunSummary({ eventName = 'unknown', dryRun = false, aiEnabled = fa
     `- Dry run: ${dryRun ? 'yes (nothing was posted)' : 'no'}`,
     `- AI: ${aiEnabled ? 'enabled' : 'off'}`,
     `- Actions taken: ${counts.taken} · Skipped: ${counts.skipped} · Errors: ${counts.errors}`,
+    ...(usage ? [`- AI usage: ${usage.calls} call(s), ${usage.totalTokens} tokens, est. cost ${usage.estimatedCost}`] : []),
     '',
   ];
   if (list.length === 0) {

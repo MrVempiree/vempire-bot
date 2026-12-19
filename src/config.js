@@ -50,6 +50,8 @@ const DEFAULT_CONFIG = Object.freeze({
     verifierModel: 'qwen/qwen4-35b-a3b',
     apiKeyEnv: 'VEMPIRE_AI_API_KEY',
     timeoutMs: 30000,
+    profile: 'balanced',
+    costPer1kTokens: 0,
   }),
 });
 
@@ -121,6 +123,8 @@ function normalizeConfig(input) {
     verifierModel: stringOr(rawAi.verifierModel, DEFAULT_CONFIG.ai.verifierModel, warnings, 'ai.verifierModel').trim(),
     apiKeyEnv: stringOr(rawAi.apiKeyEnv, DEFAULT_CONFIG.ai.apiKeyEnv, warnings, 'ai.apiKeyEnv').trim() || DEFAULT_CONFIG.ai.apiKeyEnv,
     timeoutMs: Math.round(clampNumber(rawAi.timeoutMs, 1000, 120000, DEFAULT_CONFIG.ai.timeoutMs, warnings, 'ai.timeoutMs')),
+    profile: ['fast','balanced','deep','security'].includes(rawAi.profile) ? rawAi.profile : 'balanced',
+    costPer1kTokens: clampNumber(rawAi.costPer1kTokens, 0, 1000, 0, warnings, 'ai.costPer1kTokens'),
   };
   if (ai.baseUrl && !/^https:\/\//i.test(ai.baseUrl)) {
     warnings.push('ai.baseUrl must start with https://; AI disabled');

@@ -69,7 +69,7 @@ async function main(env = process.env) {
   console.log(JSON.stringify({ event: eventName, dryRun: config.dryRun, aiEnabled: ai.enabled, actions }, null, 2));
   // Structured summary on the Actions job page; never contains secrets.
   writeRunSummary(env.GITHUB_STEP_SUMMARY, buildRunSummary({
-    eventName, dryRun: config.dryRun, aiEnabled: ai.enabled, actions,
+    eventName, dryRun: config.dryRun, aiEnabled: ai.enabled, actions, usage: ai.usage ? ai.usage.summary() : null,
   }));
   return actions;
 }

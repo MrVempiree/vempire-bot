@@ -9,9 +9,9 @@
   "name": "vempire-bot",
   "private": true,
   "scripts": {
-    "check": "node --check src/index.js && node --check src/bot.js && node --check src/config.js && node --check src/security-scan.js && node --check src/ai.js && node --check src/github.js && node --check src/triage.js && node --check src/ci-diagnosis.js && node --check src/comments.js && node --check src/diff.js && node --check src/redact.js && node --check src/similarity.js && node --check src/summary.js && node --check src/commands.js && node --check src/parity.js && node --check src/contribute.js && node --check src/quality.js",
+    "check": "node --check src/index.js && node --check src/bot.js && node --check src/config.js && node --check src/security-scan.js && node --check src/ai.js && node --check src/github.js && node --check src/triage.js && node --check src/ci-diagnosis.js && node --check src/comments.js && node --check src/diff.js && node --check src/redact.js && node --check src/similarity.js && node --check src/summary.js && node --check src/commands.js && node --check src/parity.js && node --check src/contribute.js && node --check src/quality.js && node --check src/guard.js",
     "simulate": "node examples/simulate.js",
     "test": "node --test"
   },
-  "version": "0.5.0"
+  "version": "0.6.0"
 }
