@@ -2,14 +2,19 @@
 
 All notable changes to Vempire Bot are documented here.
 
+## [Unreleased]
+
+- Removed the web dashboard (`docs/` GitHub Pages site) entirely — Vempire Bot is a GitHub Actions bot only. Commands are run as issue/PR comments (`/vempire …`).
+- `/vempire contribute` (owner/member/collaborator only): lists genuine open-source contribution opportunities via the GitHub Search API — unassigned `good first issue` / `help wanted`, recently updated, archived and own repositories excluded, capped at 10, duplicate-marker protected. Suggestions only; a human/agent opens the PR.
+- Test suite: 180 automated tests.
+- Qwen4 preset tuned for best results: NVIDIA NIM + `qwen/qwen4-35b-a3b` primary and verifier, two-pass verification always on, balanced confidence threshold `0.75`, 30s timeout, example config ships AI toggles enabled. Key only via the `VEMPIRE_AI_API_KEY` secret; no key value in the repository.
+
 ## [0.4.0] - 2026-12-19
 
-- Web dashboard (GitHub Pages): config builder, workflow generator, command center, and risk-score demo simulator — static, no backend, no secrets.
-- Custom-work chat on the web dashboard: plain English/Hinglish intent parsing, quick prompts, exact `/vempire do …` command, copy button, and one-click prefilled GitHub task issue. Page has no token/backend; execution happens in GitHub Actions.
 - `/vempire do <custom work>` handler for issue comments and task issues (owner/member/collaborator only, duplicate markers): supported intents execute immediately, unsupported work gets an honest checklist plan, never fake completion or shell/code execution.
 - Maintainer command interface via `issue_comment`: `/vempire help`, `scan`, `sweep`, `summary`, `stale`, and `config`. Fixed command list only; owner/member/collaborator authorization, polite refusal for others, bot-comment ignore, per-comment duplicate markers, and existing caps/dry-run respected. Command text is never executed as shell or code.
 - Parity-plus features: discussion welcome (GraphQL, duplicate-marker guarded), Dependabot/Renovate PR summary + `dependencies` label, merge-conflict/needs-rebase notice (event + sweep, once per head SHA), `/vempire release` release-notes draft from recently merged PRs, and a first-time contributor checklist in welcome comments.
-- Recommended AI preset restored: NVIDIA NIM (`https://integrate.api.nvidia.com/v1`) + Qwen4 35B (`qwen/qwen4-35b-a3b`) as model and verifier in the caller workflow example and dashboard generator (preset on by default there). Key only via the `VEMPIRE_AI_API_KEY` secret reference; AI stays off until the secret exists and AI toggles are enabled.
+- Recommended AI preset restored: NVIDIA NIM (`https://integrate.api.nvidia.com/v1`) + Qwen4 35B (`qwen/qwen4-35b-a3b`) as model and verifier in the caller workflow example. Key only via the `VEMPIRE_AI_API_KEY` secret reference; AI stays off until the secret exists and AI toggles are enabled.
 - Test suite grown to 170 automated tests.
 
 ## [0.3.0] - 2026-12-19

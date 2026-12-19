@@ -234,6 +234,16 @@ class GitHubClient {
     );
   }
 
+  // GitHub Search API for `/vempire contribute`. Read-only; the query is
+  // built from a fixed template (see src/contribute.js), never from
+  // comment text. Returns the raw items array, capped.
+  async searchContributionIssues(query, limit = 30) {
+    const cap = Math.max(1, Math.min(50, Math.floor(limit) || 30));
+    const path = `/search/issues?q=${encodeURIComponent(query)}&sort=updated&order=desc&per_page=${cap}`;
+    const data = await this.request('GET', path);
+    return data && Array.isArray(data.items) ? data.items.slice(0, cap) : [];
+  }
+
   listWorkflowJobs(runId) {
     return this.request('GET', this.repoPath(`/actions/runs/${runId}/jobs?per_page=100`));
   }

@@ -16,6 +16,7 @@ const COMMANDS = Object.freeze([
   'stale',
   'config',
   'release',
+  'contribute',
   'do',
 ]);
 
@@ -90,6 +91,11 @@ const INTENT_RULES = [
     action: 'release',
     label: 'release notes draft',
     pattern: /\b(release notes?|changelog draft|release draft|release banao|release bana)\b/i,
+  },
+  {
+    action: 'contribute',
+    label: 'open-source contribution opportunities',
+    pattern: /\b(contribute|contribution|open[ -]?source|good first issue|help wanted)\b/i,
   },
   {
     action: 'config',

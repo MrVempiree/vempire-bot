@@ -20,6 +20,7 @@ const DEFAULT_CONFIG = Object.freeze({
     discussionWelcome: true,
     dependencyPrs: true,
     conflictNotice: true,
+    contribute: true,
     aiIssue: false,
     aiReview: false,
   }),
@@ -28,7 +29,7 @@ const DEFAULT_CONFIG = Object.freeze({
     maxCommentsPerRun: 10,
     maxInlineFindings: 10,
     maxSweepItems: 50,
-    aiConfidence: 0.7,
+    aiConfidence: 0.75,
     maxDiffChars: 60000,
   }),
   labels: Object.freeze({
@@ -47,7 +48,7 @@ const DEFAULT_CONFIG = Object.freeze({
     model: '',
     verifierModel: '',
     apiKeyEnv: 'VEMPIRE_AI_API_KEY',
-    timeoutMs: 20000,
+    timeoutMs: 30000,
   }),
 });
 

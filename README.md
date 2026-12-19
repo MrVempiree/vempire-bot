@@ -11,18 +11,6 @@ Vempire Bot welcomes contributors, triages issues, and — its main differentiat
 
 > **Validation status (honest):** covered by an automated test suite with a mocked GitHub API, a local dry-run simulation, and green CI on Node 20/22. It is installed on its own repository. Treat the first live run on a new repository as a trial: start with `dryRun: true`.
 
-## Web dashboard
-
-Use Vempire Bot from your browser: **https://mrvempiree.github.io/vempire-bot/**
-
-- **Config builder** — toggle features and thresholds, download a ready `.vempire.json`
-- **Workflow generator** — copy/download the caller workflow (safe fork-PR setup, 30-minute sweep)
-- **Risk score demo** — preview how PR risk scoring reasons about changed files
-- **Command Center** — copy `/vempire help|scan|sweep|summary|stale|config|release` commands to paste as issue/PR comments (owner/member only)
-- **Chat** — bolo custom work plain English/Hinglish me ("mere GitHub par repo summary bhej do"); chat plan + exact `/vempire do …` command + one-click prefilled GitHub issue deta hai. Page ke paas koi token/backend nahi — execution GitHub Actions me hota hai issue/comment ke baad
-
-The dashboard is fully static: no backend, no secrets, nothing you type leaves your browser.
-
 ## Live proof
 
 - **CI green:** the badge above links to the live workflow runs on this repository (Node 20 and 22).
@@ -68,14 +56,14 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 - Reads job/step metadata (never pretends to read logs) and posts labelled hypotheses with next checks
 
 **Maintainer commands**
-- Comment one fixed command on an issue or PR: `/vempire help`, `/vempire scan`, `/vempire sweep`, `/vempire summary`, `/vempire stale`, `/vempire config`, or `/vempire release` (draft release notes from recently merged PRs)
-- Or describe custom work: `/vempire do <work in plain English/Hinglish>` as a comment, or open a task issue whose body contains that line (dashboard chat creates it in one click). Supported work (scan/summary/stale/sweep/config/help) runs immediately; anything else gets an understood-task checklist plan — never a fake completion
+- Comment one fixed command on an issue or PR: `/vempire help`, `/vempire scan`, `/vempire sweep`, `/vempire summary`, `/vempire stale`, `/vempire config`, `/vempire release` (draft release notes from recently merged PRs), or `/vempire contribute` (genuine open-source contribution opportunities via the GitHub Search API: unassigned `good first issue` / `help wanted`, recently updated, archived and your own repos excluded, capped at 10 — suggestions only, a human/agent opens the PR)
+- Or describe custom work: `/vempire do <work in plain English/Hinglish>` as a comment, or open a task issue whose body contains that line. Supported work (scan/summary/stale/sweep/config/help/release/contribute) runs immediately; anything else gets an understood-task checklist plan — never a fake completion
 - `scan` re-runs the deterministic security summary on the PR where it is commented; `sweep` and `stale` run the bounded checks immediately; `summary` reports recent repository activity; `config` shows effective non-secret settings
 - Only `OWNER`, `MEMBER`, and `COLLABORATOR` commenters can run commands. Other users receive a polite refusal, bot comments are ignored, and each command comment is duplicate-protected by its comment ID
 - Fixed-command arguments are never interpreted; `/vempire do` text is keyword-matched against a hard-coded intent table only and is never executed as shell or code
 
 **AI — Qwen4 preset (off until secret + toggles set)**
-- Recommended preset: NVIDIA NIM `https://integrate.api.nvidia.com/v1` with `qwen/qwen4-35b-a3b` as both model and verifier. Any OpenAI-compatible HTTPS endpoint also works; requires base URL **and** model **and** API key, otherwise AI is silently off
+- Recommended preset (tuned for best results): NVIDIA NIM `https://integrate.api.nvidia.com/v1` with `qwen/qwen4-35b-a3b` as both model and verifier, two-pass verification always on, temperature 0, balanced confidence threshold `0.75`, 30s timeout. The example config ships with `aiReview`/`aiIssue` enabled. Any OpenAI-compatible HTTPS endpoint also works; requires base URL **and** model **and** API key, otherwise AI is silently off
 - Issue summaries and PR review with a **second verification pass** — optionally on a separate verifier model (`ai-verifier-model`), so a different model challenges the first pass; empty reuses the primary model
 - Strict validation: response shape, confidence threshold, findings must point at real changed lines
 - Secret files are excluded and secret values redacted before anything is sent; diff size is bounded
@@ -116,11 +104,11 @@ Unknown keys are ignored, invalid values fall back to safe defaults with a warni
     "sizeLabels": true, "relatedIssues": true, "securityScan": true,
     "issueTriage": true, "ciDiagnosis": true, "commands": true,
     "discussionWelcome": true, "dependencyPrs": true, "conflictNotice": true,
-    "aiIssue": false, "aiReview": false
+    "contribute": true, "aiIssue": true, "aiReview": true
   },
   "thresholds": {
     "staleDays": 30, "maxCommentsPerRun": 10, "maxInlineFindings": 10,
-    "maxSweepItems": 50, "aiConfidence": 0.7, "maxDiffChars": 60000
+    "maxSweepItems": 50, "aiConfidence": 0.75, "maxDiffChars": 60000
   },
   "labels": {
     "sizePrefix": "size/", "stale": "stale", "security": "security",
@@ -128,7 +116,7 @@ Unknown keys are ignored, invalid values fall back to safe defaults with a warni
     "enhancement": "enhancement", "dependencies": "dependencies",
     "needsRebase": "needs-rebase"
   },
-  "ai": { "baseUrl": "", "model": "", "verifierModel": "", "apiKeyEnv": "VEMPIRE_AI_API_KEY", "timeoutMs": 20000 }
+  "ai": { "baseUrl": "https://integrate.api.nvidia.com/v1", "model": "qwen/qwen4-35b-a3b", "verifierModel": "qwen/qwen4-35b-a3b", "apiKeyEnv": "VEMPIRE_AI_API_KEY", "timeoutMs": 30000 }
 }
 ```
 
@@ -156,6 +144,8 @@ Store the key only as a GitHub secret: repository **Settings → Secrets and var
 | `pull-requests: write` | Inline review comments on changed lines |
 | `actions: read` | Job/step metadata for CI diagnosis |
 | `discussions: write` | Discussion welcome comments (GraphQL) |
+
+`/vempire contribute` uses the read-only GitHub Search API with the same token; no extra permission is needed.
 
 No `contents: write` is needed or requested.
 

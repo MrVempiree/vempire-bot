@@ -2,9 +2,6 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { execFileSync } = require('node:child_process');
 const { VempireBot } = require('../src/bot');
 const { normalizeConfig } = require('../src/config');
 const { marker } = require('../src/comments');
@@ -168,15 +165,3 @@ test('unauthorized custom work is refused on comment and task issue', async () =
   assert.ok(actions.some((a) => a.type === 'command-refused'));
 });
 
-test('dashboard chat panel exists and JS parses', () => {
-  const root = path.join(__dirname, '..');
-  const html = fs.readFileSync(path.join(root, 'docs', 'index.html'), 'utf8');
-  const js = fs.readFileSync(path.join(root, 'docs', 'app.js'), 'utf8');
-  for (const id of ['chatLog', 'chatInput', 'chatSend', 'quickPrompts']) {
-    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
-  }
-  assert.ok(js.includes('issues/new?title='));
-  assert.ok(js.includes('/vempire do '));
-  assert.ok(html.includes('no token and no backend'));
-  execFileSync(process.execPath, ['--check', path.join(root, 'docs', 'app.js')]);
-});

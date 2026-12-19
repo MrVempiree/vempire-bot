@@ -194,13 +194,8 @@ test('first-time PR welcome includes checklist', async () => {
 test('Qwen4 NVIDIA preset present, secret reference only', () => {
   const root = path.join(__dirname, '..');
   const caller = fs.readFileSync(path.join(root, 'examples/caller-workflow.yml'), 'utf8');
-  const dashboard = fs.readFileSync(path.join(root, 'docs/app.js'), 'utf8');
-  const index = fs.readFileSync(path.join(root, 'docs/index.html'), 'utf8');
-  for (const text of [caller, dashboard]) {
-    assert.ok(text.includes('https://integrate.api.nvidia.com/v1'));
-    assert.ok(text.includes('qwen/qwen4-35b-a3b'));
-    assert.ok(text.includes('secrets.VEMPIRE_AI_API_KEY'));
-  }
-  assert.ok(index.includes('qwen/qwen4-35b-a3b'));
-  assert.ok(!/nvapi-[A-Za-z0-9]/.test(caller + dashboard + index));
+  assert.ok(caller.includes('https://integrate.api.nvidia.com/v1'));
+  assert.ok(caller.includes('qwen/qwen4-35b-a3b'));
+  assert.ok(caller.includes('secrets.VEMPIRE_AI_API_KEY'));
+  assert.ok(!/nvapi-[A-Za-z0-9]/.test(caller));
 });

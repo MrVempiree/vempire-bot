@@ -17,6 +17,7 @@ const {
   isAuthorizedCommandUser, isBotComment,
 } = require('./commands');
 const { isDependencyPr, dependencyFiles, isConflicted, groupReleaseNotes } = require('./parity');
+const { buildContributionQuery, filterOpportunities, MAX_OPPORTUNITIES } = require('./contribute');
 
 class RateLimiter {
   constructor(maxComments) {
@@ -84,7 +85,7 @@ class VempireBot {
     if (payload.action !== 'opened' || !payload.issue) return;
     const issue = payload.issue;
 
-    // Custom-work task issue (from the dashboard chat or written by hand):
+    // Custom-work task issue (written by hand):
     // body contains "/vempire do <work>". Maintainer-only, duplicate-safe.
     if (this.config.features.commands) {
       const task = parseTaskIssue(issue.body);
@@ -355,6 +356,8 @@ class VempireBot {
       await this.runSweepCommand(issue, commentId);
     } else if (name === 'release') {
       await this.runReleaseCommand(issue, commentId);
+    } else if (name === 'contribute') {
+      await this.runContributeCommand(issue, commentId);
     }
   }
 
@@ -598,6 +601,54 @@ class VempireBot {
     this.record({ type: 'command-release', issue: issue.number, merged: merged.length });
   }
 
+
+  // `/vempire contribute`: suggest genuine open-source opportunities via
+  // the GitHub Search API. Read-only and assistive — the bot never opens
+  // a PR, comments elsewhere, or claims an issue.
+  async runContributeCommand(issue, commentId) {
+    if (!this.config.features.contribute) {
+      await this.postComment(issue.number, comments.commandNoticeComment({
+        commentId,
+        title: 'Contribution helper is disabled',
+        lines: ['Enable `features.contribute` in `.vempire.json` to use `/vempire contribute`.'],
+      }), 'command-contribute-disabled');
+      return;
+    }
+    const owner = this.github && this.github.owner ? this.github.owner : '';
+    let items = [];
+    let searchFailed = false;
+    if (typeof this.github.searchContributionIssues === 'function') {
+      try {
+        items = await this.github.searchContributionIssues(buildContributionQuery(owner), 30);
+      } catch {
+        searchFailed = true;
+      }
+    } else {
+      searchFailed = true;
+    }
+    if (searchFailed) {
+      await this.postComment(issue.number, comments.commandNoticeComment({
+        commentId,
+        title: 'Contribution search unavailable',
+        lines: ['The GitHub Search API could not be reached in this run, so no opportunities are listed. Nothing was changed; try `/vempire contribute` again later.'],
+      }), 'command-contribute-failed');
+      this.record({ type: 'command-contribute', issue: issue.number, found: 0, failed: true });
+      return;
+    }
+    const opportunities = filterOpportunities(items, {
+      owner,
+      cap: MAX_OPPORTUNITIES,
+      now: this.now(),
+    });
+    await this.postComment(issue.number, comments.contributeComment({
+      commentId,
+      opportunities,
+      checked: Array.isArray(items) ? items.length : 0,
+    }), 'command-contribute');
+    this.record({
+      type: 'command-contribute', issue: issue.number, found: opportunities.length,
+    });
+  }
 
   async runStaleCheck(openItems, repoLabels) {
     const now = this.now();

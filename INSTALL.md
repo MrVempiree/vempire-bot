@@ -34,7 +34,7 @@ Label names are configurable in `.vempire.json`.
 
 1. Store your provider key as a GitHub secret — never in code, config, or chat: repository **Settings → Secrets and variables → Actions → New repository secret**, name `VEMPIRE_AI_API_KEY`, value = your provider key. If a key is ever exposed anywhere, revoke/rotate it with the provider immediately.
 2. The caller workflow already carries the recommended NVIDIA NIM + Qwen4 preset (`ai-base-url`, `ai-model`, `ai-verifier-model`, `ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}`). Change the values if you use another OpenAI-compatible HTTPS provider, or delete the four `ai-*` lines to keep AI fully off.
-3. In `.vempire.json`, set `features.aiReview` and/or `features.aiIssue` to `true`.
+3. In `.vempire.json`, set `features.aiReview` and/or `features.aiIssue` to `true` (the example config already ships the Qwen4 preset with both enabled, confidence `0.75`, two-pass verification always on).
 
 All three values plus the toggle are required; otherwise AI stays off.
 
@@ -60,6 +60,7 @@ After installing the caller workflow, a repository owner, member, or collaborato
 - `/vempire stale` — run only the stale-item check now
 - `/vempire config` — show effective non-secret configuration
 - `/vempire release` — draft release notes from recently merged PRs
+- `/vempire contribute` — genuine open-source contribution opportunities (unassigned good-first-issue / help-wanted, recently updated, own/archived repos excluded; suggestions only)
 - `/vempire do <custom work>` — plain English/Hinglish work description
 
 The command must be the first non-empty line of the comment. Arguments are ignored. Comments from other associations receive a polite refusal and do not execute; bot comments and edited comments are ignored. Each command comment ID is marker-protected against duplicate execution, and the configured comment cap, sweep cap, feature toggles, and dry-run mode still apply. Command text is never passed to a shell or code runner. Disable commands with `"features": { "commands": false }` in `.vempire.json`.

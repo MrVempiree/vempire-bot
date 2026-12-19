@@ -205,6 +205,7 @@ function commandHelpComment({ commentId }) {
     '- `/vempire stale` — run only the stale-item check now',
     '- `/vempire config` — show the effective non-secret configuration',
     '- `/vempire release` — draft release notes from recently merged PRs',
+    '- `/vempire contribute` — list genuine open-source contribution opportunities (good-first-issue / help-wanted, recently updated, not your own repos)',
     '- `/vempire do <custom work>` — describe work in plain words (English or Hinglish); supported work runs immediately, anything else gets an honest checklist plan',
     '',
     'Only repository owners, members, and collaborators can run commands. Command text is never executed as shell or code.',
@@ -330,6 +331,39 @@ function customTaskPlanComment({ commentId, task, plan }) {
   return lines.join('\n');
 }
 
+// `/vempire contribute` result. Suggestions only: the bot never opens a
+// PR or claims an issue — a human/agent reviews and contributes.
+function contributeComment({ commentId, opportunities, checked }) {
+  const lines = [
+    commandMarker(commentId),
+    '### 🌱 Vempire Bot — open-source contribution opportunities',
+    '',
+  ];
+  if (!opportunities || opportunities.length === 0) {
+    lines.push(
+      `Checked **${checked || 0}** search result(s); no genuine unassigned good-first-issue / help-wanted opportunity outside your own repositories right now. Try again later.`,
+    );
+  } else {
+    lines.push(
+      'Unassigned, recently updated issues labelled `good first issue` / `help wanted` in other people\'s repositories:',
+      '',
+    );
+    for (const item of opportunities) {
+      const title = safeTitle(item.title);
+      const link = item.url ? `[${title}](${item.url})` : title;
+      const repo = item.repo ? ` — \`${item.repo.replace(/`/g, '')}\`` : '';
+      const labels = item.labels && item.labels.length ? ` (${item.labels.join(', ')})` : '';
+      lines.push(`- ${link}${repo}${labels}`);
+    }
+    lines.push(
+      '',
+      'Next step: pick one, read the repo\'s CONTRIBUTING guide, check nobody is already working on it, then open a genuine PR. Vempire Bot only suggests — it never opens PRs or claims issues itself.',
+    );
+  }
+  lines.push('', '<sub>Posted by Vempire Bot. Suggestions only; a human/agent opens the pull request.</sub>');
+  return lines.join('\n');
+}
+
 function welcomeDiscussionComment({ author, firstTime }) {
   const lines = [
     marker('welcome', 'discussion'),
@@ -442,5 +476,6 @@ module.exports = {
   dependencyPrComment,
   conflictComment,
   releaseNotesComment,
+  contributeComment,
   safeTaskText,
 };

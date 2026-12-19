@@ -2,19 +2,20 @@
   "$schema": "https://raw.githubusercontent.com/MrVempiree/vempire-bot/main/schema/vempire.schema.json",
   "ai": {
     "apiKeyEnv": "VEMPIRE_AI_API_KEY",
-    "baseUrl": "",
-    "model": "",
-    "timeoutMs": 20000,
-    "verifierModel": ""
+    "baseUrl": "https://integrate.api.nvidia.com/v1",
+    "model": "qwen/qwen4-35b-a3b",
+    "timeoutMs": 30000,
+    "verifierModel": "qwen/qwen4-35b-a3b"
   },
   "dryRun": false,
   "enabled": true,
   "features": {
-    "aiIssue": false,
-    "aiReview": false,
+    "aiIssue": true,
+    "aiReview": true,
     "ciDiagnosis": true,
     "commands": true,
     "conflictNotice": true,
+    "contribute": true,
     "dependencyPrs": true,
     "discussionWelcome": true,
     "issueTriage": true,
@@ -37,7 +38,7 @@
     "stale": "stale"
   },
   "thresholds": {
-    "aiConfidence": 0.7,
+    "aiConfidence": 0.75,
     "maxCommentsPerRun": 10,
     "maxDiffChars": 60000,
     "maxInlineFindings": 10,

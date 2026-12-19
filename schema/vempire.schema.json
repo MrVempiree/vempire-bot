@@ -27,7 +27,7 @@
           "type": "string"
         },
         "timeoutMs": {
-          "default": 20000,
+          "default": 30000,
           "maximum": 120000,
           "minimum": 1000,
           "type": "number"
@@ -68,6 +68,10 @@
           "type": "boolean"
         },
         "conflictNotice": {
+          "default": true,
+          "type": "boolean"
+        },
+        "contribute": {
           "default": true,
           "type": "boolean"
         },
@@ -165,7 +169,7 @@
       "additionalProperties": true,
       "properties": {
         "aiConfidence": {
-          "default": 0.7,
+          "default": 0.75,
           "maximum": 1,
           "minimum": 0,
           "type": "number"
