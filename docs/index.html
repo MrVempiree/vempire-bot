@@ -15,6 +15,7 @@
     <a href="#workflow">Workflow</a>
     <a href="#demo">Risk demo</a>
     <a href="#commands">Command Center</a>
+    <a href="#chat">Chat</a>
     <a href="#install">Install</a>
     <a href="https://github.com/MrVempiree/vempire-bot">GitHub</a>
   </nav>
@@ -33,7 +34,7 @@
       <a class="btn" href="https://github.com/MrVempiree/vempire-bot/releases/tag/v0.4.0">Release v0.4.0</a>
     </div>
     <ul class="stats">
-      <li><strong>149</strong><span>automated tests</span></li>
+      <li><strong>157</strong><span>automated tests</span></li>
       <li><strong>0</strong><span>runtime dependencies</span></li>
       <li><strong>30 min</strong><span>sweep interval</span></li>
       <li><strong>MIT</strong><span>license</span></li>
@@ -127,6 +128,29 @@ package.json</textarea></label>
       <li>Commands never merge, approve or close anything, and never run contributor code.</li>
       <li>No command can reveal secrets or keys; <code>/vempire config</code> shows settings only.</li>
     </ul>
+  </section>
+
+  <section id="chat" class="panel">
+    <h2>5 · Chat — custom work bolo</h2>
+    <p class="hint">Tell Vempire Bot what to do on your GitHub, in plain English or Hinglish —
+    for example <em>“mere GitHub par repo summary bhej do”</em>. The chat understands supported
+    work and prepares the exact command plus a one-click GitHub issue.</p>
+    <div class="quickprompts" id="quickPrompts">
+      <button type="button" data-prompt="scan my PR">Scan my PR</button>
+      <button type="button" data-prompt="repo summary bhej do">Repo summary</button>
+      <button type="button" data-prompt="purane issues stale check karo">Stale check</button>
+      <button type="button" data-prompt="sweep chala do, welcome aur labels backfill karo">Sweep</button>
+      <button type="button" data-prompt="config dikhao">Config</button>
+    </div>
+    <div id="chatLog" class="chatlog" aria-live="polite"></div>
+    <div class="chatrow">
+      <input id="chatInput" type="text" placeholder="Mere GitHub par ye kaam kar de…" aria-label="Chat message for Vempire Bot">
+      <button id="chatSend" class="btn primary" type="button">Send</button>
+    </div>
+    <p class="hint">Honest note: this page has <strong>no token and no backend</strong>, so it cannot
+    run work by itself. Execution happens in <strong>GitHub Actions</strong> after you submit the
+    prefilled issue (one click) or paste the command as an issue/PR comment. Only the repository
+    owner/members can run work; custom work the bot cannot do itself gets an honest checklist plan.</p>
   </section>
 
   <section id="install" class="panel">

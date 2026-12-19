@@ -2,6 +2,12 @@
 
 All notable changes to Vempire Bot are documented here.
 
+## [Unreleased]
+
+- Custom-work chat on the web dashboard: plain English/Hinglish intent parsing, quick prompts, exact `/vempire do …` command, copy button, and one-click prefilled GitHub task issue. Page has no token/backend; execution happens in GitHub Actions.
+- `/vempire do <custom work>` handler for issue comments and task issues (owner/member/collaborator only, duplicate markers): supported intents execute immediately, unsupported work gets an honest checklist plan, never fake completion or shell/code execution.
+- Test suite grown to 157 automated tests.
+
 ## [0.4.0] - 2026-12-19
 
 - Web dashboard (GitHub Pages): config builder, workflow generator, command center, and risk-score demo simulator — static, no backend, no secrets.

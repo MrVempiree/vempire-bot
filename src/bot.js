@@ -13,7 +13,8 @@ const {
 const { diagnoseCiFailure } = require('./ci-diagnosis');
 const comments = require('./comments');
 const {
-  COMMANDS, parseCommand, isAuthorizedCommandUser, isBotComment,
+  COMMANDS, parseCommand, parseTaskIssue, mapIntent,
+  isAuthorizedCommandUser, isBotComment,
 } = require('./commands');
 
 class RateLimiter {
@@ -80,6 +81,16 @@ class VempireBot {
   async onIssue(payload) {
     if (payload.action !== 'opened' || !payload.issue) return;
     const issue = payload.issue;
+
+    // Custom-work task issue (from the dashboard chat or written by hand):
+    // body contains "/vempire do <work>". Maintainer-only, duplicate-safe.
+    if (this.config.features.commands) {
+      const task = parseTaskIssue(issue.body);
+      if (task !== null) {
+        await this.onTaskIssue(issue, task);
+        return;
+      }
+    }
     const author = issue.user && issue.user.login ? issue.user.login : 'contributor';
     const existingComments = await this.github.listComments(issue.number).catch(() => []);
     const features = this.config.features;
@@ -294,27 +305,87 @@ class VempireBot {
     }
 
     this.record({ type: 'command', issue: issue.number, command: parsed.name });
-    if (parsed.name === 'help') {
+    if (parsed.name === 'do') {
+      await this.runDoCommand(issue, commentId, parsed.task || '');
+    } else {
+      await this.executeCommand(parsed.name, issue, commentId);
+    }
+  }
+
+  async executeCommand(name, issue, commentId) {
+    if (name === 'help') {
       await this.postComment(
         issue.number,
         comments.commandHelpComment({ commentId }),
         'command-help',
       );
-    } else if (parsed.name === 'config') {
+    } else if (name === 'config') {
       await this.postComment(
         issue.number,
         comments.commandConfigComment({ commentId, config: this.config }),
         'command-config',
       );
-    } else if (parsed.name === 'scan') {
+    } else if (name === 'scan') {
       await this.runScanCommand(issue, commentId);
-    } else if (parsed.name === 'summary') {
+    } else if (name === 'summary') {
       await this.runSummaryCommand(issue, commentId);
-    } else if (parsed.name === 'stale') {
+    } else if (name === 'stale') {
       await this.runStaleCommand(issue, commentId);
-    } else if (parsed.name === 'sweep') {
+    } else if (name === 'sweep') {
       await this.runSweepCommand(issue, commentId);
     }
+  }
+
+  // "/vempire do <custom work>": keyword intent mapping only. Supported
+  // work executes the matching fixed command; anything else gets an
+  // honest checklist plan — never a fake completion, never shell/code.
+  async runDoCommand(issue, commentId, task) {
+    const intent = mapIntent(task);
+    this.record({
+      type: 'command-do', issue: issue.number,
+      action: intent.action, supported: intent.supported,
+    });
+    if (intent.supported) {
+      await this.executeCommand(intent.action, issue, commentId);
+      return;
+    }
+    await this.postComment(issue.number, comments.customTaskPlanComment({
+      commentId,
+      task,
+      plan: intent.plan,
+    }), 'command-do-plan');
+  }
+
+  async onTaskIssue(issue, task) {
+    const markerId = `issue-${issue.number}`;
+    let existing;
+    try {
+      existing = await this.github.listComments(issue.number);
+    } catch {
+      this.record({ type: 'command-duplicate-check-failed', issue: issue.number, command: 'do' });
+      return;
+    }
+    if (comments.hasMarker(existing, 'command', markerId)
+      || comments.hasMarker(existing, 'security-scan', `command-${markerId}`)) {
+      this.record({
+        type: 'duplicate-skipped', kind: 'command', issue: issue.number, command: 'do',
+      });
+      return;
+    }
+    if (!isAuthorizedCommandUser(issue)) {
+      await this.postComment(
+        issue.number,
+        comments.commandRefusalComment({ commentId: markerId }),
+        'command-refusal',
+      );
+      this.record({
+        type: 'command-refused', issue: issue.number, command: 'do',
+        association: issue.author_association || 'NONE',
+      });
+      return;
+    }
+    this.record({ type: 'command', issue: issue.number, command: 'do' });
+    await this.runDoCommand(issue, markerId, task);
   }
 
   async runScanCommand(issue, commentId) {

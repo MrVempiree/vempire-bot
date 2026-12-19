@@ -186,3 +186,82 @@ $('copyCommand').addEventListener('click', (e) => copyText($('commandOut').textC
 refreshOutputs();
 refreshCommand();
 scoreDemo();
+
+/* ---- Chat: custom work in plain words (client-side intent only) ---- */
+const CHAT_INTENTS = [
+  ['scan', 'PR security scan', /\b(scan|security check|risk score|vulnerab\w* check|pr check|check (this|the|my) pr|security scan)\b/i,
+    'Main is PR ka deterministic security scan chala dunga — risk score, reasons aur reviewer checklist ke saath. Scan ke liye command usi PR par comment karna hoga.'],
+  ['stale', 'stale check', /\b(stale|purane|purana|old issues?|old prs?|inactive|no activity)\b/i,
+    'Main purane (stale) issues/PRs check karke ek polite reminder bhej dunga. Kuch auto-close nahi hoga.'],
+  ['sweep', 'sweep', /\b(sweep|welcome|backfill|labels? (lagao|add|check)|missing labels?|merge thanks)\b/i,
+    'Main sweep chala dunga — missing welcomes, triage/size labels, merge thanks aur stale reminders backfill ho jayenge.'],
+  ['summary', 'repository summary', /\b(summary|report|status|activity|kya chal raha|overview|counts?)\b/i,
+    'Main repo summary bhej dunga — open issues/PRs, recently merged aur stale counts ke saath.'],
+  ['config', 'show configuration', /\b(config|settings?|configuration)\b/i,
+    'Main active configuration dikha dunga. Secrets kabhi show nahi hote.'],
+  ['help', 'command help', /\b(help|commands?|kya kar sakte|what can you do)\b/i,
+    'Main saare commands ki list bhej dunga.'],
+];
+
+function chatIntent(text) {
+  for (const [action, label, pattern, plan] of CHAT_INTENTS) {
+    if (pattern.test(text)) return { action, label, plan, supported: true };
+  }
+  return { action: null, label: 'custom work', supported: false,
+    plan: 'Ye custom work hai — main khud code/shell nahi chala sakta, isliye jhootha "done" nahi bolunga. Issue submit karte hi main task samajh kar checklist plan comment kar dunga, taaki maintainer/agent usi plan par kaam kare.' };
+}
+
+function addBubble(who, text) {
+  const div = document.createElement('div');
+  div.className = 'bubble ' + who;
+  div.textContent = text;
+  $('chatLog').appendChild(div);
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
+  return div;
+}
+
+function sendChat(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return;
+  addBubble('user', text);
+  const intent = chatIntent(text);
+  const command = '/vempire do ' + text;
+  const title = '[vempire-task] ' + text.slice(0, 80);
+  const issueUrl = 'https://github.com/MrVempiree/vempire-bot/issues/new?title='
+    + encodeURIComponent(title) + '&body=' + encodeURIComponent(command);
+  const reply = addBubble('bot',
+    (intent.supported
+      ? 'Samajh gaya bro ✅ Ye ' + intent.label + ' hai. ' + intent.plan
+      : 'Samajh gaya bro 🛡️ ' + intent.plan)
+    + '\n\nCommand: ' + command
+    + '\n\nEk click me issue submit kar do — GitHub Actions me main kaam shuru kar dunga. Ya command copy karke kisi issue/PR par comment kar do.');
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  const submit = document.createElement('a');
+  submit.className = 'primary';
+  submit.href = issueUrl;
+  submit.target = '_blank';
+  submit.rel = 'noopener';
+  submit.textContent = 'GitHub issue submit karo →';
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.textContent = 'Copy command';
+  copy.addEventListener('click', (e) => copyText(command, e.target));
+  actions.appendChild(submit);
+  actions.appendChild(copy);
+  reply.appendChild(actions);
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
+}
+
+$('chatSend').addEventListener('click', () => {
+  sendChat($('chatInput').value);
+  $('chatInput').value = '';
+});
+$('chatInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { sendChat(e.target.value); e.target.value = ''; }
+});
+$('quickPrompts').addEventListener('click', (e) => {
+  const prompt = e.target && e.target.dataset ? e.target.dataset.prompt : null;
+  if (prompt) sendChat(prompt);
+});
+addBubble('bot', 'Hello bro 👋 Main Vempire Bot hu. Bolo, tumhare GitHub par kya kaam karna hai? Jaise: "repo summary bhej do", "purane issues check karo", ya apna custom work likho.');

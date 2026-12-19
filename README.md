@@ -19,6 +19,7 @@ Use Vempire Bot from your browser: **https://mrvempiree.github.io/vempire-bot/**
 - **Workflow generator** — copy/download the caller workflow (safe fork-PR setup, 30-minute sweep)
 - **Risk score demo** — preview how PR risk scoring reasons about changed files
 - **Command Center** — copy `/vempire help|scan|sweep|summary|stale|config` commands to paste as issue/PR comments (owner/member only)
+- **Chat** — bolo custom work plain English/Hinglish me ("mere GitHub par repo summary bhej do"); chat plan + exact `/vempire do …` command + one-click prefilled GitHub issue deta hai. Page ke paas koi token/backend nahi — execution GitHub Actions me hota hai issue/comment ke baad
 
 The dashboard is fully static: no backend, no secrets, nothing you type leaves your browser.
 
@@ -65,9 +66,10 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 
 **Maintainer commands**
 - Comment one fixed command on an issue or PR: `/vempire help`, `/vempire scan`, `/vempire sweep`, `/vempire summary`, `/vempire stale`, or `/vempire config`
+- Or describe custom work: `/vempire do <work in plain English/Hinglish>` as a comment, or open a task issue whose body contains that line (dashboard chat creates it in one click). Supported work (scan/summary/stale/sweep/config/help) runs immediately; anything else gets an understood-task checklist plan — never a fake completion
 - `scan` re-runs the deterministic security summary on the PR where it is commented; `sweep` and `stale` run the bounded checks immediately; `summary` reports recent repository activity; `config` shows effective non-secret settings
 - Only `OWNER`, `MEMBER`, and `COLLABORATOR` commenters can run commands. Other users receive a polite refusal, bot comments are ignored, and each command comment is duplicate-protected by its comment ID
-- Command arguments are never interpreted and command text is never executed as shell or code
+- Fixed-command arguments are never interpreted; `/vempire do` text is keyword-matched against a hard-coded intent table only and is never executed as shell or code
 
 **Optional AI (off by default)**
 - Any OpenAI-compatible HTTPS endpoint; requires base URL **and** model **and** API key, otherwise AI is silently off

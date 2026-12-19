@@ -1,5 +1,7 @@
 'use strict';
 
+const { redactSecrets } = require('./redact');
+
 // Original comment templates. Every bot comment carries a hidden marker so
 // re-runs can detect duplicates before posting again.
 
@@ -181,6 +183,7 @@ function commandHelpComment({ commentId }) {
     '- `/vempire summary` — show open issue/PR counts and recent activity',
     '- `/vempire stale` — run only the stale-item check now',
     '- `/vempire config` — show the effective non-secret configuration',
+    '- `/vempire do <custom work>` — describe work in plain words (English or Hinglish); supported work runs immediately, anything else gets an honest checklist plan',
     '',
     'Only repository owners, members, and collaborators can run commands. Command text is never executed as shell or code.',
     '',
@@ -275,6 +278,36 @@ function commandConfigComment({ commentId, config }) {
   ].join('\n');
 }
 
+function safeTaskText(value) {
+  return redactSecrets(String(value || ''))
+    .replace(/@/g, '@\u200b')
+    .replace(/</g, '&lt;')
+    .slice(0, 500)
+    .trim();
+}
+
+// Unsupported custom work: understood task + checklist plan. Never claims
+// the work is done — a maintainer/agent still has to do it.
+function customTaskPlanComment({ commentId, task, plan }) {
+  const lines = [
+    commandMarker(commentId),
+    '### 🛡️ Vempire Bot — task understood',
+    '',
+    `> ${safeTaskText(task) || '(empty task)'}`,
+    '',
+    'This needs a human/agent — Vempire Bot cannot execute custom code or shell work, so nothing has been changed yet. Here is the plan:',
+    '',
+  ];
+  for (const step of plan || []) lines.push(`- [ ] ${step}`);
+  lines.push(
+    '',
+    'Supported work runs instantly instead: try `/vempire do scan my PR`, `/vempire do repo summary`, `/vempire do stale check`, `/vempire do sweep`, or `/vempire do config dikhao`.',
+    '',
+    '<sub>Posted by Vempire Bot. Task text is keyword-matched only, never executed.</sub>',
+  );
+  return lines.join('\n');
+}
+
 module.exports = {
   marker,
   hasMarker,
@@ -295,4 +328,6 @@ module.exports = {
   commandNoticeComment,
   commandSummaryComment,
   commandConfigComment,
+  customTaskPlanComment,
+  safeTaskText,
 };

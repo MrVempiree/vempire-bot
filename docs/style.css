@@ -53,3 +53,16 @@ code{font-family:ui-monospace,monospace;color:#ffd9a0}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ok),var(--warn),var(--danger))}
 .reasons{color:var(--muted)}
 footer{text-align:center;color:var(--muted);padding:2rem 1rem;border-top:1px solid var(--border)}
+.quickprompts{display:flex;gap:.5rem;flex-wrap:wrap;margin:.8rem 0}
+.quickprompts button{background:#1b2740;color:var(--text);border:1px solid var(--border);border-radius:99px;padding:.4rem .9rem;cursor:pointer;font:inherit}
+.quickprompts button:hover{border-color:var(--accent2)}
+.chatlog{display:flex;flex-direction:column;gap:.6rem;background:var(--panel2);border:1px solid var(--border);border-radius:.8rem;padding:1rem;min-height:180px;max-height:460px;overflow:auto}
+.bubble{max-width:85%;padding:.65rem .9rem;border-radius:1rem;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.bubble.user{align-self:flex-end;background:linear-gradient(135deg,var(--accent),#5a3df0);color:#fff;border-bottom-right-radius:.3rem}
+.bubble.bot{align-self:flex-start;background:#1b2740;border:1px solid var(--border);border-bottom-left-radius:.3rem}
+.bubble .actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem}
+.bubble .actions a,.bubble .actions button{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:.5rem;padding:.35rem .8rem;cursor:pointer;font:inherit;text-decoration:none;font-size:.9rem}
+.bubble .actions a.primary{background:linear-gradient(135deg,var(--accent2),#009e88);color:#04231d;font-weight:700;border:none}
+.bubble code{background:#0a0e18;padding:.1rem .35rem;border-radius:.35rem}
+.chatrow{display:flex;gap:.6rem;margin-top:.7rem}
+.chatrow input{flex:1;margin:0}
