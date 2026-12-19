@@ -1,0 +1,39 @@
+# Copy this file to .github/workflows/vempire-bot.yml in YOUR repository.
+# Replace MrVempiree/vempire-bot with the published location if it differs.
+name: Vempire Bot
+
+on:
+  issues:
+    types: [opened]
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  schedule:
+    - cron: "17 6 * * 1" # weekly stale sweep, Mondays 06:17 UTC
+
+# Least privilege: comment and label only. No contents write, no merge rights.
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  vempire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Only needed to read .vempire.json. The bot never executes PR code.
+          sparse-checkout: |
+            .vempire.json
+          sparse-checkout-cone-mode: false
+      - uses: MrVempiree/vempire-bot@v0.1.0
+        with:
+          config-path: .vempire.json
+          # Optional AI (leave empty to keep AI fully off):
+          # ai-base-url: https://api.openai.com/v1
+          # ai-model: gpt-4o-mini
+          # ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}

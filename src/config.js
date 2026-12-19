@@ -1,0 +1,137 @@
+'use strict';
+
+// Original configuration schema for Vempire Bot (.vempire.json).
+// Unknown keys are tolerated; invalid values fall back to safe defaults
+// and are reported as warnings instead of crashing the run.
+
+const DEFAULT_CONFIG = Object.freeze({
+  enabled: true,
+  dryRun: false,
+  features: Object.freeze({
+    welcome: true,
+    mergeThanks: true,
+    stale: true,
+    sizeLabels: true,
+    relatedIssues: true,
+    securityScan: true,
+    issueTriage: true,
+    ciDiagnosis: true,
+    aiIssue: false,
+    aiReview: false,
+  }),
+  thresholds: Object.freeze({
+    staleDays: 30,
+    maxCommentsPerRun: 10,
+    maxInlineFindings: 10,
+    maxSweepItems: 50,
+    aiConfidence: 0.7,
+    maxDiffChars: 60000,
+  }),
+  labels: Object.freeze({
+    sizePrefix: 'size/',
+    stale: 'stale',
+    security: 'security',
+    bug: 'bug',
+    docs: 'documentation',
+    question: 'question',
+    enhancement: 'enhancement',
+  }),
+  ai: Object.freeze({
+    baseUrl: '',
+    model: '',
+    apiKeyEnv: 'VEMPIRE_AI_API_KEY',
+    timeoutMs: 20000,
+  }),
+});
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function clampNumber(value, min, max, fallback, warnings, name) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    if (value !== undefined) warnings.push(`${name} must be a number; using ${fallback}`);
+    return fallback;
+  }
+  const clamped = Math.min(max, Math.max(min, value));
+  if (clamped !== value) warnings.push(`${name} clamped from ${value} to ${clamped}`);
+  return clamped;
+}
+
+function boolOr(value, fallback, warnings, name) {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'boolean') {
+    warnings.push(`${name} must be true or false; using ${fallback}`);
+    return fallback;
+  }
+  return value;
+}
+
+function stringOr(value, fallback, warnings, name) {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'string' || value.length > 500) {
+    warnings.push(`${name} must be a short string; using default`);
+    return fallback;
+  }
+  return value;
+}
+
+function normalizeConfig(input) {
+  const warnings = [];
+  const raw = isPlainObject(input) ? input : {};
+  if (input !== undefined && !isPlainObject(input)) {
+    warnings.push('config root must be an object; using defaults');
+  }
+
+  const rawFeatures = isPlainObject(raw.features) ? raw.features : {};
+  const features = {};
+  for (const key of Object.keys(DEFAULT_CONFIG.features)) {
+    features[key] = boolOr(rawFeatures[key], DEFAULT_CONFIG.features[key], warnings, `features.${key}`);
+  }
+
+  const rawThresholds = isPlainObject(raw.thresholds) ? raw.thresholds : {};
+  const thresholds = {
+    staleDays: Math.round(clampNumber(rawThresholds.staleDays, 1, 365, DEFAULT_CONFIG.thresholds.staleDays, warnings, 'thresholds.staleDays')),
+    maxCommentsPerRun: Math.round(clampNumber(rawThresholds.maxCommentsPerRun, 0, 100, DEFAULT_CONFIG.thresholds.maxCommentsPerRun, warnings, 'thresholds.maxCommentsPerRun')),
+    maxInlineFindings: Math.round(clampNumber(rawThresholds.maxInlineFindings, 0, 50, DEFAULT_CONFIG.thresholds.maxInlineFindings, warnings, 'thresholds.maxInlineFindings')),
+    maxSweepItems: Math.round(clampNumber(rawThresholds.maxSweepItems, 1, 200, DEFAULT_CONFIG.thresholds.maxSweepItems, warnings, 'thresholds.maxSweepItems')),
+    aiConfidence: clampNumber(rawThresholds.aiConfidence, 0, 1, DEFAULT_CONFIG.thresholds.aiConfidence, warnings, 'thresholds.aiConfidence'),
+    maxDiffChars: Math.round(clampNumber(rawThresholds.maxDiffChars, 1000, 500000, DEFAULT_CONFIG.thresholds.maxDiffChars, warnings, 'thresholds.maxDiffChars')),
+  };
+
+  const rawLabels = isPlainObject(raw.labels) ? raw.labels : {};
+  const labels = {};
+  for (const key of Object.keys(DEFAULT_CONFIG.labels)) {
+    labels[key] = stringOr(rawLabels[key], DEFAULT_CONFIG.labels[key], warnings, `labels.${key}`);
+  }
+
+  const rawAi = isPlainObject(raw.ai) ? raw.ai : {};
+  const ai = {
+    baseUrl: stringOr(rawAi.baseUrl, '', warnings, 'ai.baseUrl').trim(),
+    model: stringOr(rawAi.model, '', warnings, 'ai.model').trim(),
+    apiKeyEnv: stringOr(rawAi.apiKeyEnv, DEFAULT_CONFIG.ai.apiKeyEnv, warnings, 'ai.apiKeyEnv').trim() || DEFAULT_CONFIG.ai.apiKeyEnv,
+    timeoutMs: Math.round(clampNumber(rawAi.timeoutMs, 1000, 120000, DEFAULT_CONFIG.ai.timeoutMs, warnings, 'ai.timeoutMs')),
+  };
+  if (ai.baseUrl && !/^https:\/\//i.test(ai.baseUrl)) {
+    warnings.push('ai.baseUrl must start with https://; AI disabled');
+    ai.baseUrl = '';
+  }
+
+  const config = {
+    enabled: boolOr(raw.enabled, true, warnings, 'enabled'),
+    dryRun: boolOr(raw.dryRun, false, warnings, 'dryRun'),
+    features,
+    thresholds,
+    labels,
+    ai,
+  };
+  return { config, warnings };
+}
+
+function aiIsConfigured(config, env) {
+  if (!config || !config.ai) return false;
+  const key = env && env[config.ai.apiKeyEnv];
+  return Boolean(config.ai.baseUrl && config.ai.model && typeof key === 'string' && key.length > 0);
+}
+
+module.exports = { DEFAULT_CONFIG, normalizeConfig, aiIsConfigured };

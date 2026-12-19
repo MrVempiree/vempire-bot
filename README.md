@@ -1,0 +1,123 @@
+# Vempire Bot 🛡️
+
+A security-first GitHub community helper by **Lavish Gangwar** ([@MrVempiree](https://github.com/MrVempiree)) — Cybersecurity Researcher.
+
+Vempire Bot welcomes contributors, triages issues, and — its main differentiator — gives every pull request a **deterministic security risk score with reasons**, without needing any AI service. It is assistive only: it comments and labels, and never approves, merges, closes, assigns, or edits code.
+
+> **Validation status (honest):** v0.1.0 is built and covered by an automated test suite with a mocked GitHub API, plus a local dry-run simulation. It has **not** yet been run live on a public repository. Treat the first live run as a trial: start with `dryRun: true`.
+
+## Features
+
+**Community**
+- First-time contributor welcome on issues and PRs
+- Merge thank-you comment
+- Weekly stale reminders (never auto-closes, reminds only once)
+- PR size labels (`size/XS` … `size/XXL`) — applied only if the label already exists in your repo
+- Related-issue hints by keyword overlap
+
+**Security-first PR analysis (deterministic, no AI needed)**
+- Risk score 0–100 with a per-reason breakdown and a reviewer checklist
+- Secret-like patterns in added lines (values are **never** echoed — category only, always redacted)
+- Dangerous code patterns: `eval`/`Function`, shell injection, SQL string building, `innerHTML`/XSS sinks, SSRF-prone fetches of user input, disabled TLS verification, weak crypto, insecure randomness for tokens, wildcard CORS
+- Sensitive-path signals: auth, payments, migrations, CI workflows, dependencies, Dockerfiles, secret-bearing files, binary files, very large changes
+- Code changed without tests, and removed tests, are called out
+- One summary comment per head SHA, plus inline findings only on lines that actually exist in the diff
+
+**Issue triage**
+- Classifies security / bug / docs / question / enhancement
+- Suggests labels **only from labels that already exist** in the repo
+- Asks for missing reproduction details on thin bug/security reports
+- Duplicate hint by title similarity
+
+**CI failure diagnosis**
+- Reads job/step metadata (never pretends to read logs) and posts labelled hypotheses with next checks
+
+**Optional AI (off by default)**
+- Any OpenAI-compatible HTTPS endpoint; requires base URL **and** model **and** API key, otherwise AI is silently off
+- Issue summaries and PR review with a **second verification pass**
+- Strict validation: response shape, confidence threshold, findings must point at real changed lines
+- Secret files are excluded and secret values redacted before anything is sent; diff size is bounded
+- At most one retry on 429/5xx/timeout; any failure falls back to the deterministic behaviour
+- The API key is never logged or commented
+
+## Safety model
+
+- **Never checks out or executes contributor PR code.** Diffs are read through the GitHub API only.
+- **Assistive only:** no approve / request-changes / merge / close / assign / source edits.
+- **Least privilege:** `contents: read`, `issues: write`, `pull-requests: write`, `actions: read`.
+- **Duplicate protection:** every comment carries a hidden marker; re-runs and new pushes (same SHA) do not re-post.
+- **Rate limits:** per-run comment cap, inline-finding cap, and sweep cap, all configurable.
+- **Dry-run mode:** logs every intended comment/label without posting.
+
+## Quick start
+
+1. Copy [`examples/caller-workflow.yml`](examples/caller-workflow.yml) to `.github/workflows/vempire-bot.yml` in your repository.
+2. Optionally copy [`examples/vempire.config.example.json`](examples/vempire.config.example.json) to `.vempire.json` in your repository root and edit it.
+3. Create the labels you want the bot to use (for example `size/XS` … `size/XXL`, `stale`, `security`, `bug`). The bot never creates labels.
+4. First run: set `"dryRun": true` in `.vempire.json`, open a test issue/PR, and read the workflow log. Then set it back to `false`.
+
+Full steps: [INSTALL.md](INSTALL.md). Design notes: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Configuration (`.vempire.json`)
+
+Unknown keys are ignored, invalid values fall back to safe defaults with a warning in the log, and numbers are clamped to sane ranges. Every feature can be toggled:
+
+```json
+{
+  "enabled": true,
+  "dryRun": false,
+  "features": {
+    "welcome": true, "mergeThanks": true, "stale": true,
+    "sizeLabels": true, "relatedIssues": true, "securityScan": true,
+    "issueTriage": true, "ciDiagnosis": true,
+    "aiIssue": false, "aiReview": false
+  },
+  "thresholds": {
+    "staleDays": 30, "maxCommentsPerRun": 10, "maxInlineFindings": 10,
+    "maxSweepItems": 50, "aiConfidence": 0.7, "maxDiffChars": 60000
+  },
+  "labels": {
+    "sizePrefix": "size/", "stale": "stale", "security": "security",
+    "bug": "bug", "docs": "documentation", "question": "question",
+    "enhancement": "enhancement"
+  },
+  "ai": { "baseUrl": "", "model": "", "apiKeyEnv": "VEMPIRE_AI_API_KEY", "timeoutMs": 20000 }
+}
+```
+
+### Enabling AI
+
+Set `features.aiReview` / `features.aiIssue` to `true` **and** provide all three of: `ai-base-url`, `ai-model`, and `ai-api-key` (from secrets) in the caller workflow. If any one is missing, AI stays off and the deterministic features keep working. Only HTTPS endpoints are accepted.
+
+## Permissions
+
+| Permission | Why |
+|---|---|
+| `contents: read` | Read `.vempire.json` via sparse checkout |
+| `issues: write` | Issue/PR comments and labels |
+| `pull-requests: write` | Inline review comments on changed lines |
+| `actions: read` | Job/step metadata for CI diagnosis |
+
+No `contents: write` is needed or requested.
+
+## Local development
+
+Requires Node.js 20+. Zero runtime dependencies.
+
+```bash
+npm test        # full test suite (mocked GitHub API)
+npm run check   # syntax check for every source file
+npm run simulate  # dry-run fixture simulation, prints would-be comments
+```
+
+## Troubleshooting
+
+- **No size label appeared:** create the `size/*` labels in your repo first; the bot only applies existing labels.
+- **No comment on a PR from a fork:** `pull_request` workflows from forks get a read-only token. This is a GitHub safety rule; do not switch to `pull_request_target` with checkout of PR code.
+- **AI did nothing:** check all three of base URL (HTTPS), model, and key are set, and the feature toggle is on. Failures fall back silently by design; the workflow log shows an `ai-fallback` action.
+- **Too many comments:** lower `thresholds.maxCommentsPerRun`, or disable features you do not want.
+- **Disable completely:** set `"enabled": false` in `.vempire.json`, or delete/disable the caller workflow.
+
+## License
+
+MIT © Lavish Gangwar. See [LICENSE](LICENSE).

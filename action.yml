@@ -1,0 +1,44 @@
+name: Vempire Bot
+description: Security-first GitHub community helper — welcomes, triage, PR risk scoring, CI diagnosis, optional verified AI review.
+author: Lavish Gangwar
+inputs:
+  github-token:
+    description: Token with least-privilege permissions (see README). Defaults to the workflow token.
+    required: false
+    default: ${{ github.token }}
+  config-path:
+    description: Path to the .vempire.json config file in the caller repository.
+    required: false
+    default: .vempire.json
+  dry-run:
+    description: When "true", log intended comments/labels without posting anything.
+    required: false
+    default: "false"
+  ai-base-url:
+    description: Optional OpenAI-compatible HTTPS base URL (for example https://api.openai.com/v1). AI stays off unless base URL, model and key are all set.
+    required: false
+    default: ""
+  ai-model:
+    description: Optional AI model name.
+    required: false
+    default: ""
+  ai-api-key:
+    description: Optional AI API key. Pass it from secrets; it is never logged or commented.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Run Vempire Bot
+      shell: bash
+      env:
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        VEMPIRE_CONFIG_PATH: ${{ inputs.config-path }}
+        VEMPIRE_DRY_RUN: ${{ inputs.dry-run }}
+        VEMPIRE_AI_BASE_URL: ${{ inputs.ai-base-url }}
+        VEMPIRE_AI_MODEL: ${{ inputs.ai-model }}
+        VEMPIRE_AI_API_KEY: ${{ inputs.ai-api-key }}
+      run: node "${{ github.action_path }}/src/index.js"
+branding:
+  icon: shield
+  color: purple
