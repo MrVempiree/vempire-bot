@@ -209,8 +209,8 @@ test('invalid verifier model name falls back to the primary model', async () => 
 });
 
 test('config normalises verifierModel and warns on wrong type', () => {
-  const ok = normalizeConfig({ ai: { verifierModel: '  qwen/qwen3-coder-480b-a35b-instruct  ' } });
-  assert.equal(ok.config.ai.verifierModel, 'qwen/qwen3-coder-480b-a35b-instruct');
+  const ok = normalizeConfig({ ai: { verifierModel: '  qwen/qwen4-35b-a3b  ' } });
+  assert.equal(ok.config.ai.verifierModel, 'qwen/qwen4-35b-a3b');
   const bad = normalizeConfig({ ai: { verifierModel: 42 } });
   assert.equal(bad.config.ai.verifierModel, '');
   assert.ok(bad.warnings.some((w) => w.includes('ai.verifierModel')));

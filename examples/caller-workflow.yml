@@ -38,10 +38,10 @@ jobs:
           # and variables -> Actions -> New repository secret). Never paste
           # a real key into this file, code, issues, or chat.
           #
-          # NVIDIA NIM preset (Qwen coder model):
+          # NVIDIA NIM preset (Qwen4 35B):
           # ai-base-url: https://integrate.api.nvidia.com/v1
-          # ai-model: qwen/qwen3-coder-480b-a35b-instruct
-          # ai-verifier-model: qwen/qwen3-coder-480b-a35b-instruct
+          # ai-model: qwen/qwen4-35b-a3b
+          # ai-verifier-model: qwen/qwen4-35b-a3b
           # ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
           #
           # Any other OpenAI-compatible HTTPS provider works the same way:

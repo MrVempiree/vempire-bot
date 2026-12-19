@@ -89,12 +89,12 @@ Unknown keys are ignored, invalid values fall back to safe defaults with a warni
 
 Set `features.aiReview` / `features.aiIssue` to `true` **and** provide all three of: `ai-base-url`, `ai-model`, and `ai-api-key` (from secrets) in the caller workflow. If any one is missing, AI stays off and the deterministic features keep working. Only HTTPS endpoints are accepted. Optionally set `ai-verifier-model` to a second model for the verification pass (empty = reuse `ai-model`).
 
-**NVIDIA NIM preset (Qwen):** in the caller workflow, uncomment:
+**NVIDIA NIM preset (Qwen4 35B):** in the caller workflow, uncomment:
 
 ```yaml
 ai-base-url: https://integrate.api.nvidia.com/v1
-ai-model: qwen/qwen3-coder-480b-a35b-instruct
-ai-verifier-model: qwen/qwen3-coder-480b-a35b-instruct
+ai-model: qwen/qwen4-35b-a3b
+ai-verifier-model: qwen/qwen4-35b-a3b
 ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
 ```
 

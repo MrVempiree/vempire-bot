@@ -37,12 +37,12 @@ Label names are configurable in `.vempire.json`.
 
 All three values plus the toggle are required; otherwise AI stays off.
 
-**NVIDIA NIM preset (Qwen):**
+**NVIDIA NIM preset (Qwen4 35B):**
 
 ```yaml
 ai-base-url: https://integrate.api.nvidia.com/v1
-ai-model: qwen/qwen3-coder-480b-a35b-instruct
-ai-verifier-model: qwen/qwen3-coder-480b-a35b-instruct
+ai-model: qwen/qwen4-35b-a3b
+ai-verifier-model: qwen/qwen4-35b-a3b
 ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
 ```
 
