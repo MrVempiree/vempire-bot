@@ -10,6 +10,9 @@ on:
   # list; command text is never executed as shell or code.
   issue_comment:
     types: [created]
+  # Discussion welcome (GraphQL comment; needs discussions: write).
+  discussion:
+    types: [created]
   # pull_request_target runs in the BASE repository context, so pull
   # requests from forks can still receive welcome/security comments and
   # labels. It is safe here ONLY because of the rules below:
@@ -37,6 +40,7 @@ permissions:
   issues: write
   pull-requests: write
   actions: read
+  discussions: write
 
 jobs:
   vempire:
@@ -55,15 +59,16 @@ jobs:
       - uses: MrVempiree/vempire-bot@v0.4.0
         with:
           config-path: .vempire.json
-          # Optional AI (leave empty to keep AI fully off). The key must be a
-          # repository secret named VEMPIRE_AI_API_KEY (Settings -> Secrets
-          # and variables -> Actions -> New repository secret). Never paste
-          # a real key into this file, code, issues, or chat.
-          # Vempire Bot has no bundled model or provider preset. To enable
-          # optional AI, uncomment and set your own provider values:
-          # ai-base-url: https://your-provider.example/v1
-          # ai-model: your-model-name
-          # ai-verifier-model: your-verifier-model-name
-          # ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
-          # Any OpenAI-compatible HTTPS provider works the same way
-          # (empty ai-verifier-model means reuse ai-model).
+          # Recommended AI preset: NVIDIA NIM + Qwen4 35B (two-pass review,
+          # verifier reuses Qwen4). The key must be a repository secret
+          # named VEMPIRE_AI_API_KEY (Settings -> Secrets and variables ->
+          # Actions -> New repository secret). Never paste a real key into
+          # this file, code, issues, or chat. AI stays off until the secret
+          # exists AND features.aiReview/aiIssue are enabled in .vempire.json.
+          ai-base-url: https://integrate.api.nvidia.com/v1
+          ai-model: qwen/qwen4-35b-a3b
+          ai-verifier-model: qwen/qwen4-35b-a3b
+          ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
+          # Any other OpenAI-compatible HTTPS provider works the same way:
+          # change ai-base-url + ai-model (+ ai-verifier-model; empty reuses
+          # ai-model). Remove these four lines to keep AI fully off.

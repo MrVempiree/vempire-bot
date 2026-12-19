@@ -67,6 +67,18 @@
           "default": true,
           "type": "boolean"
         },
+        "conflictNotice": {
+          "default": true,
+          "type": "boolean"
+        },
+        "dependencyPrs": {
+          "default": true,
+          "type": "boolean"
+        },
+        "discussionWelcome": {
+          "default": true,
+          "type": "boolean"
+        },
         "issueTriage": {
           "default": true,
           "type": "boolean"
@@ -106,6 +118,11 @@
           "maxLength": 500,
           "type": "string"
         },
+        "dependencies": {
+          "default": "dependencies",
+          "maxLength": 500,
+          "type": "string"
+        },
         "docs": {
           "default": "documentation",
           "maxLength": 500,
@@ -113,6 +130,11 @@
         },
         "enhancement": {
           "default": "enhancement",
+          "maxLength": 500,
+          "type": "string"
+        },
+        "needsRebase": {
+          "default": "needs-rebase",
           "maxLength": 500,
           "type": "string"
         },

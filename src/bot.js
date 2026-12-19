@@ -16,6 +16,7 @@ const {
   COMMANDS, parseCommand, parseTaskIssue, mapIntent,
   isAuthorizedCommandUser, isBotComment,
 } = require('./commands');
+const { isDependencyPr, dependencyFiles, isConflicted, groupReleaseNotes } = require('./parity');
 
 class RateLimiter {
   constructor(maxComments) {
@@ -73,6 +74,7 @@ class VempireBot {
     }
     else if (eventName === 'workflow_run') await this.onWorkflowRun(safePayload);
     else if (eventName === 'issue_comment') await this.onIssueComment(safePayload);
+    else if (eventName === 'discussion') await this.onDiscussion(safePayload);
     else if (eventName === 'schedule') await this.onSchedule();
     else this.record({ type: 'ignored-event', eventName });
     return this.actions;
@@ -157,7 +159,7 @@ class VempireBot {
 
     const existingComments = await this.github.listComments(pr.number).catch(() => []);
 
-    if (payload.action === 'opened' && features.welcome
+    if (payload.action === 'opened' && features.welcome && !isDependencyPr(pr)
       && !comments.hasMarker(existingComments, 'welcome', 'pr')) {
       await this.postComment(pr.number, comments.welcomePrComment({
         author,
@@ -166,6 +168,24 @@ class VempireBot {
     }
 
     const files = await this.github.listPullFiles(pr.number).catch(() => []);
+
+    if (features.dependencyPrs && isDependencyPr(pr)) {
+      const repoLabels = await this.github.listLabels().catch(() => []);
+      await this.applyLabels(pr.number, [this.config.labels.dependencies], repoLabels, pr.labels);
+      const headShaDep = pr.head && pr.head.sha ? pr.head.sha : 'unknown';
+      if (!comments.hasMarker(existingComments, 'dependency-pr', headShaDep)) {
+        await this.postComment(pr.number, comments.dependencyPrComment({
+          author,
+          files: dependencyFiles(files),
+          headSha: headShaDep,
+        }), 'dependency-pr');
+      }
+      this.record({ type: 'dependency-pr', issue: pr.number });
+    }
+
+    if (features.conflictNotice && isConflicted(pr)) {
+      await this.noticeConflict(pr, existingComments);
+    }
 
     if (features.sizeLabels) {
       const label = sizeLabel(totalChangedLines(files), this.config.labels.sizePrefix);
@@ -333,6 +353,8 @@ class VempireBot {
       await this.runStaleCommand(issue, commentId);
     } else if (name === 'sweep') {
       await this.runSweepCommand(issue, commentId);
+    } else if (name === 'release') {
+      await this.runReleaseCommand(issue, commentId);
     }
   }
 
@@ -512,6 +534,71 @@ class VempireBot {
     });
   }
 
+  async onDiscussion(payload) {
+    if (payload.action !== 'created' || !payload.discussion) return;
+    if (!this.config.features.discussionWelcome || !this.config.features.welcome) return;
+    const discussion = payload.discussion;
+    const author = discussion.user && discussion.user.login ? discussion.user.login : 'contributor';
+    if (VempireBot.isBotAuthor(discussion)) return;
+    let existing = [];
+    if (discussion.node_id && typeof this.github.listDiscussionComments === 'function') {
+      existing = await this.github.listDiscussionComments(discussion.node_id).catch(() => []);
+    }
+    if (comments.hasMarker(existing, 'welcome', 'discussion')) {
+      this.record({ type: 'duplicate-skipped', kind: 'welcome-discussion', issue: discussion.number });
+      return;
+    }
+    if (!discussion.node_id || typeof this.github.createDiscussionComment !== 'function') {
+      this.record({ type: 'discussion-welcome-unsupported', issue: discussion.number });
+      return;
+    }
+    if (!this.limiter.take()) {
+      this.record({ type: 'skipped-rate-limit', kind: 'welcome-discussion', issue: discussion.number });
+      return;
+    }
+    await this.github.createDiscussionComment(discussion.node_id, comments.welcomeDiscussionComment({
+      author,
+      firstTime: isFirstTime(discussion.author_association),
+    }));
+    this.record({ type: 'comment', kind: 'welcome-discussion', issue: discussion.number, dryRun: this.github.dryRun });
+  }
+
+  async noticeConflict(pr, existingComments) {
+    const headSha = pr.head && pr.head.sha ? pr.head.sha : 'unknown';
+    const repoLabels = await this.github.listLabels().catch(() => []);
+    await this.applyLabels(pr.number, [this.config.labels.needsRebase], repoLabels, pr.labels);
+    const existing = existingComments
+      || await this.github.listComments(pr.number).catch(() => []);
+    if (comments.hasMarker(existing, 'conflict', headSha)) {
+      this.record({ type: 'duplicate-skipped', kind: 'conflict', issue: pr.number });
+      return false;
+    }
+    const posted = await this.postComment(
+      pr.number,
+      comments.conflictComment({ headSha }),
+      'conflict',
+    );
+    this.record({ type: 'conflict-notice', issue: pr.number, posted });
+    return posted;
+  }
+
+  async runReleaseCommand(issue, commentId) {
+    const cap = this.config.thresholds.maxSweepItems;
+    const closedPrs = typeof this.github.listRecentPullRequests === 'function'
+      ? await this.github.listRecentPullRequests('closed', cap).catch(() => [])
+      : [];
+    const merged = VempireBot.byUpdatedDesc(
+      (closedPrs || []).filter((pr) => pr && pr.merged_at),
+    ).slice(0, cap);
+    const groups = groupReleaseNotes(merged);
+    await this.postComment(issue.number, comments.releaseNotesComment({
+      commentId,
+      groups,
+    }), 'command-release');
+    this.record({ type: 'command-release', issue: issue.number, merged: merged.length });
+  }
+
+
   async runStaleCheck(openItems, repoLabels) {
     const now = this.now();
     const result = {
@@ -622,9 +709,10 @@ class VempireBot {
       : [];
     for (const pr of openPrs) {
       checked += 1;
-      if (VempireBot.isBotAuthor(pr)) continue;
+      // Dependency bots are handled (label/conflict); other bots skipped.
+      if (VempireBot.isBotAuthor(pr) && !isDependencyPr(pr)) continue;
       try {
-        if (features.welcome) {
+        if (features.welcome && !isDependencyPr(pr)) {
           const existing = await this.github.listComments(pr.number).catch(() => []);
           if (!comments.hasMarker(existing, 'welcome', 'pr')) {
             await this.postComment(pr.number, comments.welcomePrComment({
@@ -646,6 +734,16 @@ class VempireBot {
             } else {
               this.record({ type: 'size-label-missing', issue: pr.number, label });
             }
+          }
+        }
+        if (features.dependencyPrs && isDependencyPr(pr)) {
+          await this.applyLabels(pr.number, [this.config.labels.dependencies], repoLabels, pr.labels);
+          this.record({ type: 'dependency-pr', issue: pr.number, via: 'sweep' });
+        }
+        if (features.conflictNotice && typeof this.github.getPullRequest === 'function') {
+          const detail = await this.github.getPullRequest(pr.number).catch(() => null);
+          if (detail && isConflicted(detail)) {
+            await this.noticeConflict({ ...pr, ...detail }, null);
           }
         }
       } catch {

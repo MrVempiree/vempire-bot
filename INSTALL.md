@@ -10,6 +10,7 @@ permissions:
   issues: write
   pull-requests: write
   actions: read
+  discussions: write
 ```
 
 If your CI workflow is not named `CI`, update the `workflow_run.workflows` list to match, or remove that trigger if you do not want CI diagnosis.
@@ -25,24 +26,24 @@ Recommended first step: set `"dryRun": true`, open a test issue and PR, read the
 The bot only applies labels that already exist. Create the ones you want:
 
 - `size/XS`, `size/S`, `size/M`, `size/L`, `size/XL`, `size/XXL`
-- `stale`, `security`, `bug`, `documentation`, `question`, `enhancement`
+- `stale`, `security`, `bug`, `documentation`, `question`, `enhancement`, `dependencies`, `needs-rebase`
 
 Label names are configurable in `.vempire.json`.
 
-## 4. (Optional) Enable AI
+## 4. Enable AI (Qwen4 preset)
 
 1. Store your provider key as a GitHub secret — never in code, config, or chat: repository **Settings → Secrets and variables → Actions → New repository secret**, name `VEMPIRE_AI_API_KEY`, value = your provider key. If a key is ever exposed anywhere, revoke/rotate it with the provider immediately.
-2. In the caller workflow, uncomment and set `ai-base-url` (HTTPS, OpenAI-compatible), `ai-model`, and `ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}`. Optionally set `ai-verifier-model` to a second model for the review verification pass (empty reuses `ai-model`).
+2. The caller workflow already carries the recommended NVIDIA NIM + Qwen4 preset (`ai-base-url`, `ai-model`, `ai-verifier-model`, `ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}`). Change the values if you use another OpenAI-compatible HTTPS provider, or delete the four `ai-*` lines to keep AI fully off.
 3. In `.vempire.json`, set `features.aiReview` and/or `features.aiIssue` to `true`.
 
 All three values plus the toggle are required; otherwise AI stays off.
 
-Vempire Bot has no bundled model or provider preset. Use your own provider values (placeholders shown):
+Recommended preset (already in the caller workflow):
 
 ```yaml
-ai-base-url: https://your-provider.example/v1
-ai-model: your-model-name
-ai-verifier-model: your-verifier-model-name
+ai-base-url: https://integrate.api.nvidia.com/v1
+ai-model: qwen/qwen4-35b-a3b
+ai-verifier-model: qwen/qwen4-35b-a3b
 ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
 ```
 
@@ -58,6 +59,8 @@ After installing the caller workflow, a repository owner, member, or collaborato
 - `/vempire summary` — show open issue/PR counts and recent activity
 - `/vempire stale` — run only the stale-item check now
 - `/vempire config` — show effective non-secret configuration
+- `/vempire release` — draft release notes from recently merged PRs
+- `/vempire do <custom work>` — plain English/Hinglish work description
 
 The command must be the first non-empty line of the comment. Arguments are ignored. Comments from other associations receive a polite refusal and do not execute; bot comments and edited comments are ignored. Each command comment ID is marker-protected against duplicate execution, and the configured comment cap, sweep cap, feature toggles, and dry-run mode still apply. Command text is never passed to a shell or code runner. Disable commands with `"features": { "commands": false }` in `.vempire.json`.
 

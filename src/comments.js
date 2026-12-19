@@ -26,7 +26,17 @@ function welcomeIssueComment({ author, firstTime }) {
     `👋 Thanks for opening this issue, @${author}!`,
     '',
   ];
-  if (firstTime) lines.push('Looks like this is your first contribution here — welcome aboard. 🎉', '');
+  if (firstTime) {
+    lines.push(
+      'Looks like this is your first contribution here — welcome aboard. 🎉',
+      '',
+      'First-time checklist:',
+      '- [ ] Search existing issues to avoid duplicates',
+      '- [ ] Add reproduction steps and environment details',
+      '- [ ] Keep the discussion in this thread so maintainers can follow it',
+      '',
+    );
+  }
   lines.push(
     'A maintainer will take a look soon. Adding clear reproduction steps and your environment details helps it get resolved faster.',
     '',
@@ -41,7 +51,18 @@ function welcomePrComment({ author, firstTime }) {
     `🛡️ Thanks for the pull request, @${author}!`,
     '',
   ];
-  if (firstTime) lines.push('First contribution here — welcome! 🎉', '');
+  if (firstTime) {
+    lines.push(
+      'First contribution here — welcome! 🎉',
+      '',
+      'First-time contributor checklist:',
+      '- [ ] Tests added or updated for the change',
+      '- [ ] CI is green (or failures explained)',
+      '- [ ] No secrets, tokens, or credentials in the diff',
+      '- [ ] PR description explains what changed and why',
+      '',
+    );
+  }
   lines.push(
     'Vempire Bot will add a size label and a security-focused summary below. A human reviewer makes every merge decision.',
     '',
@@ -183,6 +204,7 @@ function commandHelpComment({ commentId }) {
     '- `/vempire summary` — show open issue/PR counts and recent activity',
     '- `/vempire stale` — run only the stale-item check now',
     '- `/vempire config` — show the effective non-secret configuration',
+    '- `/vempire release` — draft release notes from recently merged PRs',
     '- `/vempire do <custom work>` — describe work in plain words (English or Hinglish); supported work runs immediately, anything else gets an honest checklist plan',
     '',
     'Only repository owners, members, and collaborators can run commands. Command text is never executed as shell or code.',
@@ -308,6 +330,93 @@ function customTaskPlanComment({ commentId, task, plan }) {
   return lines.join('\n');
 }
 
+function welcomeDiscussionComment({ author, firstTime }) {
+  const lines = [
+    marker('welcome', 'discussion'),
+    `👋 Thanks for starting this discussion, @${author}!`,
+    '',
+  ];
+  if (firstTime) lines.push('First time here — welcome aboard. 🎉', '');
+  lines.push(
+    'A maintainer will take a look soon. Adding context, what you tried, and links to related issues/PRs helps everyone reply faster.',
+    '',
+    '<sub>Posted by Vempire Bot — an assistive helper. It never closes or locks discussions.</sub>',
+  );
+  return lines.join('\n');
+}
+
+function dependencyPrComment({ author, files, headSha }) {
+  const lines = [
+    marker('dependency-pr', headSha || 'pr'),
+    '### 📦 Vempire Bot dependency update summary',
+    '',
+    `This looks like an automated dependency update${author ? ` from @${author}` : ''}. Dependency files changed:`,
+    '',
+  ];
+  const list = (files || []).slice(0, 20);
+  if (list.length > 0) {
+    for (const name of list) lines.push(`- \`${String(name).replace(/`/g, '')}\``);
+  } else {
+    lines.push('- (no manifest/lockfile change detected in the diff)');
+  }
+  lines.push(
+    '',
+    'Reviewer checklist:',
+    '- [ ] Changelog/release notes of the updated package checked',
+    '- [ ] CI green, including tests that exercise this dependency',
+    '- [ ] No unexpected major-version jump',
+    '',
+    '<sub>Posted by Vempire Bot — summary only; a human decides whether to merge.</sub>',
+  );
+  return lines.join('\n');
+}
+
+function conflictComment({ headSha }) {
+  return [
+    marker('conflict', headSha || 'pr'),
+    '### ⚠️ Vempire Bot — merge conflict detected',
+    '',
+    'This pull request currently conflicts with the base branch, so it cannot be merged as-is.',
+    '',
+    'Please rebase (or merge the base branch in), resolve the conflicts, and push again — CI and the security scan will re-run automatically. Nothing was changed by this bot.',
+    '',
+    '<sub>Posted by Vempire Bot.</sub>',
+  ].join('\n');
+}
+
+function releaseNotesComment({ commentId, groups }) {
+  const sections = [
+    ['features', '✨ Features'],
+    ['fixes', '🐛 Fixes'],
+    ['security', '🛡️ Security'],
+    ['docs', '📚 Documentation'],
+    ['other', '🔧 Other changes'],
+  ];
+  const lines = [
+    commandMarker(commentId),
+    '### 🛡️ Vempire Bot release notes draft',
+    '',
+    'Draft from recently merged pull requests — edit before publishing. Vempire Bot never creates a release itself.',
+    '',
+  ];
+  let total = 0;
+  for (const [key, title] of sections) {
+    const prs = (groups && groups[key]) || [];
+    if (prs.length === 0) continue;
+    total += prs.length;
+    lines.push(`#### ${title}`, '');
+    for (const pr of prs.slice(0, 30)) {
+      const author = pr.user && pr.user.login ? ` by @${pr.user.login}` : '';
+      lines.push(`- ${safeTitle(pr.title)} (#${pr.number}${author})`);
+    }
+    lines.push('');
+  }
+  if (total === 0) lines.push('No recently merged pull requests found in the checked window.', '');
+  lines.push('<sub>Posted by Vempire Bot.</sub>');
+  return lines.join('\n');
+}
+
+
 module.exports = {
   marker,
   hasMarker,
@@ -329,5 +438,9 @@ module.exports = {
   commandSummaryComment,
   commandConfigComment,
   customTaskPlanComment,
+  welcomeDiscussionComment,
+  dependencyPrComment,
+  conflictComment,
+  releaseNotesComment,
   safeTaskText,
 };

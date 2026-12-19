@@ -18,7 +18,7 @@ Use Vempire Bot from your browser: **https://mrvempiree.github.io/vempire-bot/**
 - **Config builder** — toggle features and thresholds, download a ready `.vempire.json`
 - **Workflow generator** — copy/download the caller workflow (safe fork-PR setup, 30-minute sweep)
 - **Risk score demo** — preview how PR risk scoring reasons about changed files
-- **Command Center** — copy `/vempire help|scan|sweep|summary|stale|config` commands to paste as issue/PR comments (owner/member only)
+- **Command Center** — copy `/vempire help|scan|sweep|summary|stale|config|release` commands to paste as issue/PR comments (owner/member only)
 - **Chat** — bolo custom work plain English/Hinglish me ("mere GitHub par repo summary bhej do"); chat plan + exact `/vempire do …` command + one-click prefilled GitHub issue deta hai. Page ke paas koi token/backend nahi — execution GitHub Actions me hota hai issue/comment ke baad
 
 The dashboard is fully static: no backend, no secrets, nothing you type leaves your browser.
@@ -28,7 +28,7 @@ The dashboard is fully static: no backend, no secrets, nothing you type leaves y
 - **CI green:** the badge above links to the live workflow runs on this repository (Node 20 and 22).
 - **Dogfooded:** Vempire Bot is installed on [its own repository](https://github.com/MrVempiree/vempire-bot) with the 30-minute sweep and safe fork-PR support enabled — see [`.github/workflows/vempire-bot.yml`](.github/workflows/vempire-bot.yml) and the [Actions tab](https://github.com/MrVempiree/vempire-bot/actions).
 - **Releases:** [v0.1.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.1.0) · [v0.2.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.2.0) · [v0.3.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.3.0) · [v0.4.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.4.0)
-- **Optional AI:** Vempire Bot ships with no bundled model or provider preset. AI is off unless you supply your own OpenAI-compatible endpoint, model name, and API key through GitHub Secrets. No key is stored in this repository.
+- **AI preset:** recommended setup is NVIDIA NIM + **Qwen4 35B** (`qwen/qwen4-35b-a3b`, verifier reuses Qwen4) via the `VEMPIRE_AI_API_KEY` GitHub secret. AI stays off until that secret exists and the AI feature toggles are enabled. No key is stored in this repository.
 
 ## Adopters
 
@@ -41,7 +41,10 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 ## Features
 
 **Community**
-- First-time contributor welcome on issues and PRs
+- First-time contributor welcome on issues and PRs, with a first-time checklist
+- Discussion welcome on new GitHub Discussions
+- Dependabot/Renovate PR summary + `dependencies` label (existing labels only)
+- Merge-conflict / needs-rebase notice on conflicted PRs (event + sweep, once per head SHA)
 - Merge thank-you comment
 - 30-minute sweep that backfills anything an event missed: welcomes and triage labels on recent open issues, welcomes and size labels on recent open PRs, merge thanks on recently merged PRs, plus stale reminders (never auto-closes, reminds only once)
 - PR size labels (`size/XS` … `size/XXL`) — applied only if the label already exists in your repo
@@ -65,14 +68,14 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 - Reads job/step metadata (never pretends to read logs) and posts labelled hypotheses with next checks
 
 **Maintainer commands**
-- Comment one fixed command on an issue or PR: `/vempire help`, `/vempire scan`, `/vempire sweep`, `/vempire summary`, `/vempire stale`, or `/vempire config`
+- Comment one fixed command on an issue or PR: `/vempire help`, `/vempire scan`, `/vempire sweep`, `/vempire summary`, `/vempire stale`, `/vempire config`, or `/vempire release` (draft release notes from recently merged PRs)
 - Or describe custom work: `/vempire do <work in plain English/Hinglish>` as a comment, or open a task issue whose body contains that line (dashboard chat creates it in one click). Supported work (scan/summary/stale/sweep/config/help) runs immediately; anything else gets an understood-task checklist plan — never a fake completion
 - `scan` re-runs the deterministic security summary on the PR where it is commented; `sweep` and `stale` run the bounded checks immediately; `summary` reports recent repository activity; `config` shows effective non-secret settings
 - Only `OWNER`, `MEMBER`, and `COLLABORATOR` commenters can run commands. Other users receive a polite refusal, bot comments are ignored, and each command comment is duplicate-protected by its comment ID
 - Fixed-command arguments are never interpreted; `/vempire do` text is keyword-matched against a hard-coded intent table only and is never executed as shell or code
 
-**Optional AI (off by default)**
-- Any OpenAI-compatible HTTPS endpoint; requires base URL **and** model **and** API key, otherwise AI is silently off
+**AI — Qwen4 preset (off until secret + toggles set)**
+- Recommended preset: NVIDIA NIM `https://integrate.api.nvidia.com/v1` with `qwen/qwen4-35b-a3b` as both model and verifier. Any OpenAI-compatible HTTPS endpoint also works; requires base URL **and** model **and** API key, otherwise AI is silently off
 - Issue summaries and PR review with a **second verification pass** — optionally on a separate verifier model (`ai-verifier-model`), so a different model challenges the first pass; empty reuses the primary model
 - Strict validation: response shape, confidence threshold, findings must point at real changed lines
 - Secret files are excluded and secret values redacted before anything is sent; diff size is bounded
@@ -84,7 +87,7 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 - **Never checks out or executes contributor PR code.** Diffs are read through the GitHub API only. The caller workflow uses `pull_request_target` so fork PRs can be commented on, but checks out only the base/default branch (sparse, config file only, `persist-credentials: false`) — never the contributor's head code.
 - **Assistive only:** no approve / request-changes / merge / close / assign / source edits.
 - **Fixed maintainer commands only:** `/vempire` commands require owner/member/collaborator association, use a hard-coded command list, and never pass comment text to a shell or code runner.
-- **Least privilege:** `contents: read`, `issues: write`, `pull-requests: write`, `actions: read`.
+- **Least privilege:** `contents: read`, `issues: write`, `pull-requests: write`, `actions: read`, `discussions: write`.
 - **Duplicate protection:** every comment carries a hidden marker; re-runs and new pushes (same SHA) do not re-post.
 - **Rate limits:** per-run comment cap, inline-finding cap, and sweep cap, all configurable. PR files, comments, and labels are read with Link-header pagination up to a 300-item hard cap, so large PRs are not truncated at the first 100.
 - **Dry-run mode:** logs every intended comment/label without posting.
@@ -112,6 +115,7 @@ Unknown keys are ignored, invalid values fall back to safe defaults with a warni
     "welcome": true, "mergeThanks": true, "stale": true,
     "sizeLabels": true, "relatedIssues": true, "securityScan": true,
     "issueTriage": true, "ciDiagnosis": true, "commands": true,
+    "discussionWelcome": true, "dependencyPrs": true, "conflictNotice": true,
     "aiIssue": false, "aiReview": false
   },
   "thresholds": {
@@ -121,7 +125,8 @@ Unknown keys are ignored, invalid values fall back to safe defaults with a warni
   "labels": {
     "sizePrefix": "size/", "stale": "stale", "security": "security",
     "bug": "bug", "docs": "documentation", "question": "question",
-    "enhancement": "enhancement"
+    "enhancement": "enhancement", "dependencies": "dependencies",
+    "needsRebase": "needs-rebase"
   },
   "ai": { "baseUrl": "", "model": "", "verifierModel": "", "apiKeyEnv": "VEMPIRE_AI_API_KEY", "timeoutMs": 20000 }
 }
@@ -131,16 +136,16 @@ Unknown keys are ignored, invalid values fall back to safe defaults with a warni
 
 Set `features.aiReview` / `features.aiIssue` to `true` **and** provide all three of: `ai-base-url`, `ai-model`, and `ai-api-key` (from secrets) in the caller workflow. If any one is missing, AI stays off and the deterministic features keep working. Only HTTPS endpoints are accepted. Optionally set `ai-verifier-model` to a second model for the verification pass (empty = reuse `ai-model`).
 
-In the caller workflow, set your own provider values (placeholders shown):
+The caller workflow ships with the recommended NVIDIA NIM + Qwen4 preset:
 
 ```yaml
-ai-base-url: https://your-provider.example/v1
-ai-model: your-model-name
-ai-verifier-model: your-verifier-model-name
+ai-base-url: https://integrate.api.nvidia.com/v1
+ai-model: qwen/qwen4-35b-a3b
+ai-verifier-model: qwen/qwen4-35b-a3b
 ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
 ```
 
-Store the key only as a GitHub secret: repository **Settings → Secrets and variables → Actions → New repository secret**, name `VEMPIRE_AI_API_KEY`, value = your provider key. **Never commit an API key to code or config, and never share it in chat, issues, or comments** — if a key is ever exposed, revoke/rotate it with the provider immediately. Vempire Bot has no bundled model or provider preset; any OpenAI-compatible HTTPS provider you configure works the same way.
+Store the key only as a GitHub secret: repository **Settings → Secrets and variables → Actions → New repository secret**, name `VEMPIRE_AI_API_KEY`, value = your provider key. **Never commit an API key to code or config, and never share it in chat, issues, or comments** — if a key is ever exposed, revoke/rotate it with the provider immediately. Any OpenAI-compatible HTTPS provider you configure works the same way — only the base URL and model names change.
 
 ## Permissions
 
@@ -150,6 +155,7 @@ Store the key only as a GitHub secret: repository **Settings → Secrets and var
 | `issues: write` | Issue/PR comments and labels |
 | `pull-requests: write` | Inline review comments on changed lines |
 | `actions: read` | Job/step metadata for CI diagnosis |
+| `discussions: write` | Discussion welcome comments (GraphQL) |
 
 No `contents: write` is needed or requested.
 

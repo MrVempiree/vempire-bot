@@ -9,8 +9,11 @@ const FEATURES = [
   ['sizeLabels', 'Size labels', 'XS–XXL labels by PR size'],
   ['stale', 'Stale reminders', 'One polite reminder, never auto-close'],
   ['relatedIssues', 'Related issues', 'Hint at similar open issues'],
-  ['aiIssue', 'Optional AI issue summary', 'Needs your own provider + secret'],
-  ['aiReview', 'Optional AI PR review', 'Two-pass verified, needs secret'],
+  ['discussionWelcome', 'Discussion welcome', 'Greet new discussions'],
+  ['dependencyPrs', 'Dependency PR summary', 'Dependabot/Renovate label + summary'],
+  ['conflictNotice', 'Conflict notice', 'Needs-rebase notice on conflicted PRs'],
+  ['aiIssue', 'Optional AI issue summary', 'Qwen4 preset, needs secret'],
+  ['aiReview', 'Optional AI PR review', 'Qwen4 two-pass verified, needs secret'],
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -52,11 +55,13 @@ function refreshOutputs() {
 
 function buildWorkflow() {
   const ai = $('aiEnabled').checked;
-  const base = ($('aiBaseUrl').value || 'https://your-provider.example/v1').trim();
-  const model = ($('aiModel').value || 'your-model-name').trim();
+  const base = ($('aiBaseUrl').value || 'https://integrate.api.nvidia.com/v1').trim();
+  const model = ($('aiModel').value || 'qwen/qwen4-35b-a3b').trim();
+  const verifier = ($('aiVerifierModel').value || model).trim();
   const aiLines = ai ? `
           ai-base-url: ${base}
           ai-model: ${model}
+          ai-verifier-model: ${verifier}
           ai-api-key: \${{ secrets.VEMPIRE_AI_API_KEY }}` : '';
   return `name: Vempire Bot
 
@@ -64,6 +69,8 @@ on:
   issues:
     types: [opened]
   issue_comment:
+    types: [created]
+  discussion:
     types: [created]
   pull_request_target:
     types: [opened, reopened, synchronize, closed]
@@ -78,6 +85,7 @@ permissions:
   issues: write
   pull-requests: write
   actions: read
+  discussions: write
 
 jobs:
   vempire:
@@ -173,6 +181,7 @@ const COMMANDS = {
   summary: ['/vempire summary', 'Post a summary of what Vempire Bot has done on this issue/PR.'],
   stale: ['/vempire stale', 'Check stale issues/PRs and post one-time reminders.'],
   config: ['/vempire config', 'Show the active .vempire.json configuration (no secrets, ever).'],
+  release: ['/vempire release', 'Draft release notes from recently merged PRs, grouped by type.'],
 };
 function refreshCommand() {
   const key = $('commandSelect').value;
@@ -197,6 +206,8 @@ const CHAT_INTENTS = [
     'Main sweep chala dunga — missing welcomes, triage/size labels, merge thanks aur stale reminders backfill ho jayenge.'],
   ['summary', 'repository summary', /\b(summary|report|status|activity|kya chal raha|overview|counts?)\b/i,
     'Main repo summary bhej dunga — open issues/PRs, recently merged aur stale counts ke saath.'],
+  ['release', 'release notes draft', /\b(release notes?|changelog draft|release draft|release banao|release bana)\b/i,
+    'Main recently merged PRs se grouped release notes draft bana dunga. Publish tumhe khud karna hoga, main release create nahi karta.'],
   ['config', 'show configuration', /\b(config|settings?|configuration)\b/i,
     'Main active configuration dikha dunga. Secrets kabhi show nahi hote.'],
   ['help', 'command help', /\b(help|commands?|kya kar sakte|what can you do)\b/i,

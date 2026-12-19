@@ -204,6 +204,36 @@ class GitHubClient {
     });
   }
 
+  // Discussions are GraphQL-only on GitHub. Both calls are bounded and
+  // use variables (never string interpolation of user content).
+  async graphql(query, variables) {
+    const data = await this.request('POST', '/graphql', { query, variables });
+    if (data && Array.isArray(data.errors) && data.errors.length > 0) {
+      throw new Error('GitHub GraphQL request failed');
+    }
+    return data ? data.data : null;
+  }
+
+  async listDiscussionComments(discussionId) {
+    const data = await this.graphql(
+      'query($id: ID!) { node(id: $id) { ... on Discussion { comments(first: 100) { nodes { body } } } } }',
+      { id: discussionId },
+    );
+    const nodes = data && data.node && data.node.comments ? data.node.comments.nodes : [];
+    return Array.isArray(nodes) ? nodes : [];
+  }
+
+  async createDiscussionComment(discussionId, body) {
+    if (this.dryRun) {
+      this.writes.push({ method: 'GRAPHQL', path: '/graphql', body: { discussionId, body } });
+      return { dryRun: true };
+    }
+    return this.graphql(
+      'mutation($id: ID!, $body: String!) { addDiscussionComment(input: { discussionId: $id, body: $body }) { comment { id } } }',
+      { id: discussionId, body },
+    );
+  }
+
   listWorkflowJobs(runId) {
     return this.request('GET', this.repoPath(`/actions/runs/${runId}/jobs?per_page=100`));
   }

@@ -15,6 +15,7 @@ const COMMANDS = Object.freeze([
   'summary',
   'stale',
   'config',
+  'release',
   'do',
 ]);
 
@@ -84,6 +85,11 @@ const INTENT_RULES = [
     action: 'summary',
     label: 'repository summary',
     pattern: /\b(summary|report|status|activity|kya chal raha|overview|counts?)\b/i,
+  },
+  {
+    action: 'release',
+    label: 'release notes draft',
+    pattern: /\b(release notes?|changelog draft|release draft|release banao|release bana)\b/i,
   },
   {
     action: 'config',

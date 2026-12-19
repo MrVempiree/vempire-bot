@@ -17,6 +17,9 @@ const DEFAULT_CONFIG = Object.freeze({
     issueTriage: true,
     ciDiagnosis: true,
     commands: true,
+    discussionWelcome: true,
+    dependencyPrs: true,
+    conflictNotice: true,
     aiIssue: false,
     aiReview: false,
   }),
@@ -36,6 +39,8 @@ const DEFAULT_CONFIG = Object.freeze({
     docs: 'documentation',
     question: 'question',
     enhancement: 'enhancement',
+    dependencies: 'dependencies',
+    needsRebase: 'needs-rebase',
   }),
   ai: Object.freeze({
     baseUrl: '',
