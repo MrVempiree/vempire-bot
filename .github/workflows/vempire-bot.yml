@@ -31,7 +31,3 @@ jobs:
       - uses: MrVempiree/vempire-bot@v0.3.0
         with:
           config-path: .vempire.json
-          ai-base-url: https://integrate.api.nvidia.com/v1
-          ai-model: qwen/qwen4-35b-a3b
-          ai-verifier-model: qwen/qwen4-35b-a3b
-          ai-api-key: ${{ secrets.VEMPIRE_AI_API_KEY }}
