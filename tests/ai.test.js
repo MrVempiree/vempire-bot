@@ -9,6 +9,11 @@ const files = [
   { filename: '.env', patch: '@@ -0,0 +1,1 @@\n+SECRET=supersecretvalue', additions: 1, deletions: 0 },
 ];
 
+// Hermetic DNS: api.example.com does not resolve on GitHub runners, and
+// the SSRF guard fails closed on DNS failure — inject a public answer so
+// tests never depend on the host resolver (local pass / CI fail bug).
+const publicDns = async () => [{ address: '93.184.216.34', family: 4 }];
+
 function aiConfig() {
   return normalizeConfig({
     features: { aiReview: true, aiIssue: true },
@@ -103,7 +108,7 @@ function okResponse(content) {
 
 test('AI client is disabled without full configuration', async () => {
   const { config } = normalizeConfig(undefined);
-  const ai = new AiClient({ config, env: {}, fetchImpl: fakeFetch([okResponse('{}')]) });
+  const ai = new AiClient({ config, dnsLookupImpl: publicDns, env: {}, fetchImpl: fakeFetch([okResponse('{}')]) });
   assert.equal(ai.enabled, false);
   assert.equal(await ai.reviewPullRequest({ title: 't', files }), null);
 });
@@ -115,7 +120,7 @@ test('AI review runs two passes and returns verified findings', async () => {
     findings: [{ path: 'src/a.js', line: 2, severity: 'high', message: 'eval' }],
   });
   const fetchImpl = fakeFetch([okResponse(payload), okResponse(payload)]);
-  const ai = new AiClient({ config: aiConfig(), env: { VEMPIRE_AI_API_KEY: 'test-key' }, fetchImpl });
+  const ai = new AiClient({ config: aiConfig(), dnsLookupImpl: publicDns, env: { VEMPIRE_AI_API_KEY: 'test-key' }, fetchImpl });
   const review = await ai.reviewPullRequest({ title: 'Add eval', files });
   assert.equal(fetchImpl.calls(), 2);
   assert.equal(review.findings.length, 1);
@@ -124,7 +129,7 @@ test('AI review runs two passes and returns verified findings', async () => {
 test('AI review falls back to null when verification fails', async () => {
   const good = JSON.stringify({ summary: 's', confidence: 0.95, findings: [] });
   const fetchImpl = fakeFetch([okResponse(good), okResponse('garbage')]);
-  const ai = new AiClient({ config: aiConfig(), env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
+  const ai = new AiClient({ config: aiConfig(), dnsLookupImpl: publicDns, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
   assert.equal(await ai.reviewPullRequest({ title: 't', files }), null);
 });
 
@@ -134,7 +139,7 @@ test('AI retries once on 429 then succeeds', async () => {
     { ok: false, status: 429, json: async () => ({}) },
     okResponse(payload),
   ]);
-  const ai = new AiClient({ config: aiConfig(), env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
+  const ai = new AiClient({ config: aiConfig(), dnsLookupImpl: publicDns, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
   const result = await ai.summariseIssue({ title: 't', body: 'b' });
   assert.equal(fetchImpl.calls(), 2);
   assert.equal(result.summary, 's');
@@ -142,14 +147,14 @@ test('AI retries once on 429 then succeeds', async () => {
 
 test('AI does not retry on 400 and falls back', async () => {
   const fetchImpl = fakeFetch([{ ok: false, status: 400, json: async () => ({}) }]);
-  const ai = new AiClient({ config: aiConfig(), env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
+  const ai = new AiClient({ config: aiConfig(), dnsLookupImpl: publicDns, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
   assert.equal(await ai.summariseIssue({ title: 't', body: 'b' }), null);
   assert.equal(fetchImpl.calls(), 1);
 });
 
 test('AI network failure falls back to null', async () => {
   const fetchImpl = fakeFetch([new Error('boom')]);
-  const ai = new AiClient({ config: aiConfig(), env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
+  const ai = new AiClient({ config: aiConfig(), dnsLookupImpl: publicDns, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
   assert.equal(await ai.summariseIssue({ title: 't', body: 'b' }), null);
 });
 
@@ -174,7 +179,7 @@ test('verification pass uses the separate verifier model when configured', async
     ai: { baseUrl: 'https://api.example.com/v1', model: 'primary-model', verifierModel: 'verifier-model' },
   }).config;
   const fetchImpl = modelCapturingFetch(reviewPayload);
-  const ai = new AiClient({ config, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
+  const ai = new AiClient({ config, dnsLookupImpl: publicDns, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
   const review = await ai.reviewPullRequest({ title: 't', files });
   assert.ok(review);
   assert.deepEqual(fetchImpl.models(), ['primary-model', 'verifier-model']);
@@ -182,7 +187,7 @@ test('verification pass uses the separate verifier model when configured', async
 
 test('verification pass falls back to primary model when verifier is unset', async () => {
   const fetchImpl = modelCapturingFetch(reviewPayload);
-  const ai = new AiClient({ config: aiConfig(), env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
+  const ai = new AiClient({ config: aiConfig(), dnsLookupImpl: publicDns, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
   await ai.reviewPullRequest({ title: 't', files });
   assert.deepEqual(fetchImpl.models(), ['test-model', 'test-model']);
 });
@@ -190,7 +195,7 @@ test('verification pass falls back to primary model when verifier is unset', asy
 test('verifier model can come from VEMPIRE_AI_VERIFIER_MODEL env', async () => {
   const fetchImpl = modelCapturingFetch(reviewPayload);
   const ai = new AiClient({
-    config: aiConfig(),
+    config: aiConfig(), dnsLookupImpl: publicDns,
     env: { VEMPIRE_AI_API_KEY: 'k', VEMPIRE_AI_VERIFIER_MODEL: 'env-verifier' },
     fetchImpl,
   });
@@ -203,7 +208,7 @@ test('invalid verifier model name falls back to the primary model', async () => 
     ai: { baseUrl: 'https://api.example.com/v1', model: 'primary-model', verifierModel: 'bad model name' },
   }).config;
   const fetchImpl = modelCapturingFetch(reviewPayload);
-  const ai = new AiClient({ config, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
+  const ai = new AiClient({ config, dnsLookupImpl: publicDns, env: { VEMPIRE_AI_API_KEY: 'k' }, fetchImpl });
   await ai.reviewPullRequest({ title: 't', files });
   assert.deepEqual(fetchImpl.models(), ['primary-model', 'primary-model']);
 });
