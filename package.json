@@ -1,5 +1,8 @@
 {
   "author": "Lavish Gangwar",
+  "bin": {
+    "vempire-bot": "src/cli.js"
+  },
   "description": "Vempire Bot \u2014 a security-first GitHub community and PR-review helper by Lavish Gangwar. Zero runtime dependencies.",
   "engines": {
     "node": ">=20"
@@ -9,9 +12,14 @@
   "name": "vempire-bot",
   "private": true,
   "scripts": {
-    "check": "node --check src/index.js && node --check src/bot.js && node --check src/config.js && node --check src/security-scan.js && node --check src/ai.js && node --check src/github.js && node --check src/triage.js && node --check src/ci-diagnosis.js && node --check src/comments.js && node --check src/diff.js && node --check src/redact.js && node --check src/similarity.js && node --check src/summary.js && node --check src/commands.js && node --check src/parity.js && node --check src/contribute.js && node --check src/quality.js && node --check src/guard.js",
+    "check": "node --check src/index.js && node --check src/bot.js && node --check src/config.js && node --check src/security-scan.js && node --check src/ai.js && node --check src/github.js && node --check src/triage.js && node --check src/ci-diagnosis.js && node --check src/comments.js && node --check src/diff.js && node --check src/redact.js && node --check src/similarity.js && node --check src/summary.js && node --check src/commands.js && node --check src/parity.js && node --check src/contribute.js && node --check src/quality.js && node --check src/guard.js && node --check src/repo-index.js && node --check src/sarif.js && node --check src/owners.js && node --check src/review-plan.js && node --check src/coverage-report.js && node --check src/cli.js && node --check scripts/coverage-gate.js",
+    "coverage": "node --experimental-test-coverage --test",
+    "coverage:check": "node scripts/coverage-gate.js",
+    "index": "node src/cli.js index",
+    "plan": "node src/cli.js plan",
+    "scan": "node src/cli.js scan",
     "simulate": "node examples/simulate.js",
     "test": "node --test"
   },
-  "version": "0.6.0"
+  "version": "0.7.0"
 }

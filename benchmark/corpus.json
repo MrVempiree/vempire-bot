@@ -1,0 +1,819 @@
+{
+  "cases": [
+    {
+      "code": "eval(req.query.code);",
+      "expect": [
+        "dynamic-eval"
+      ],
+      "id": "eval-direct"
+    },
+    {
+      "code": "const fn = new Function(req.body.expr);",
+      "expect": [
+        "dynamic-eval"
+      ],
+      "id": "function-constructor"
+    },
+    {
+      "code": "const { code } = req.query;\neval(code);",
+      "expect": [
+        "dynamic-eval"
+      ],
+      "id": "eval-destructured-taint"
+    },
+    {
+      "code": "vm.runInNewContext(req.body.code, sandbox);",
+      "expect": [
+        "vm-exec"
+      ],
+      "id": "vm-run-in-context"
+    },
+    {
+      "code": "const code = req.body.code;\nnew vm.Script(code).runInThisContext();",
+      "expect": [
+        "vm-exec"
+      ],
+      "id": "vm-script-taint"
+    },
+    {
+      "code": "exec(`ls ${req.query.dir}`);",
+      "expect": [
+        "shell-exec"
+      ],
+      "id": "shell-exec-template"
+    },
+    {
+      "code": "exec('ls ' + dir);",
+      "expect": [
+        "shell-exec"
+      ],
+      "id": "shell-exec-concat"
+    },
+    {
+      "code": "spawn(cmd, { shell: true });",
+      "expect": [
+        "shell-exec"
+      ],
+      "id": "shell-spawn-shell-true"
+    },
+    {
+      "code": "const cmd = req.query.cmd;\nexec(cmd);",
+      "expect": [
+        "shell-exec"
+      ],
+      "id": "shell-exec-taint-var"
+    },
+    {
+      "code": "os.system(request.args.get('cmd'))",
+      "expect": [
+        "shell-exec"
+      ],
+      "id": "shell-python-os-system",
+      "path": "src/case.py"
+    },
+    {
+      "code": "subprocess.run(cmd, shell=True)",
+      "expect": [
+        "shell-exec"
+      ],
+      "id": "shell-python-subprocess-shell",
+      "path": "src/case.py"
+    },
+    {
+      "code": "db.query(`SELECT * FROM users WHERE id = ${id}`);",
+      "expect": [
+        "sql-concat"
+      ],
+      "id": "sql-template"
+    },
+    {
+      "code": "const q = \"SELECT * FROM users WHERE id = \" + id;",
+      "expect": [
+        "sql-concat"
+      ],
+      "id": "sql-concat-string"
+    },
+    {
+      "code": "const sql = req.query.sql;\ndb.query(sql);",
+      "expect": [
+        "sql-concat"
+      ],
+      "id": "sql-taint-var"
+    },
+    {
+      "code": "db.whereRaw(`age > ${age}`);",
+      "expect": [
+        "sql-concat"
+      ],
+      "id": "sql-where-raw"
+    },
+    {
+      "code": "cursor.execute(f\"SELECT * FROM users WHERE id = {uid}\")",
+      "expect": [
+        "sql-concat"
+      ],
+      "id": "sql-python-fstring",
+      "path": "src/case.py"
+    },
+    {
+      "code": "el.innerHTML = comment;",
+      "expect": [
+        "xss-sink"
+      ],
+      "id": "xss-innerhtml"
+    },
+    {
+      "code": "const name = req.query.name;\nel.innerHTML = name;",
+      "expect": [
+        "xss-sink"
+      ],
+      "id": "xss-taint-var"
+    },
+    {
+      "code": "return <div dangerouslySetInnerHTML={{ __html: comment }} />;",
+      "expect": [
+        "xss-sink"
+      ],
+      "id": "xss-dangerously-set",
+      "path": "src/case.jsx"
+    },
+    {
+      "code": "const res = await fetch(req.query.url);",
+      "expect": [
+        "ssrf-fetch"
+      ],
+      "id": "ssrf-fetch-req"
+    },
+    {
+      "code": "const dest = req.query.dest;\nawait axios.get(dest);",
+      "expect": [
+        "ssrf-fetch"
+      ],
+      "id": "ssrf-taint-var"
+    },
+    {
+      "code": "const a = req.query.q;\nconst b = 'https://x.test/' + a;\nawait fetch(b);",
+      "expect": [
+        "ssrf-fetch"
+      ],
+      "id": "ssrf-propagation"
+    },
+    {
+      "code": "await fetch('http://169.254.169.254/latest/meta-data/');",
+      "expect": [
+        "ssrf-fetch"
+      ],
+      "id": "ssrf-metadata-ip"
+    },
+    {
+      "code": "await axios.get(`https://${req.query.host}/admin`);",
+      "expect": [
+        "ssrf-fetch"
+      ],
+      "id": "ssrf-axios-host-template"
+    },
+    {
+      "code": "res.redirect(req.query.next);",
+      "expect": [
+        "open-redirect"
+      ],
+      "id": "redirect-req"
+    },
+    {
+      "code": "const dest = req.query.dest;\nres.redirect(dest);",
+      "expect": [
+        "open-redirect"
+      ],
+      "id": "redirect-taint-var"
+    },
+    {
+      "code": "fs.readFile(req.query.file, 'utf8', cb);",
+      "expect": [
+        "path-traversal"
+      ],
+      "id": "path-traversal-readfile-req"
+    },
+    {
+      "code": "const p = path.join(__dirname, req.query.name);\nfs.readFile(p, cb);",
+      "expect": [
+        "path-traversal",
+        "path-traversal"
+      ],
+      "id": "path-traversal-join-then-read"
+    },
+    {
+      "code": "const f = req.query.f;\nfs.readFile(f, cb);",
+      "expect": [
+        "path-traversal"
+      ],
+      "id": "path-traversal-taint-var"
+    },
+    {
+      "code": "fs.unlink(req.query.path, cb);",
+      "expect": [
+        "fs-abuse"
+      ],
+      "id": "fs-abuse-unlink-req"
+    },
+    {
+      "code": "fs.chmodSync(file, 0o777);",
+      "expect": [
+        "fs-abuse"
+      ],
+      "id": "fs-abuse-chmod-777"
+    },
+    {
+      "code": "fs.rm(dir, { recursive: true }, cb);",
+      "expect": [
+        "fs-abuse"
+      ],
+      "id": "fs-abuse-rm-recursive"
+    },
+    {
+      "code": "obj = pickle.loads(request.data)",
+      "expect": [
+        "unsafe-deserialisation"
+      ],
+      "id": "deser-pickle",
+      "path": "src/case.py"
+    },
+    {
+      "code": "cfg = yaml.load(data)",
+      "expect": [
+        "unsafe-deserialisation"
+      ],
+      "id": "deser-yaml-load",
+      "path": "src/case.py"
+    },
+    {
+      "code": "$obj = unserialize($_POST['x']);",
+      "expect": [
+        "unsafe-deserialisation"
+      ],
+      "id": "deser-php-unserialize",
+      "path": "src/case.php"
+    },
+    {
+      "code": "const user = jwt.decode(token);",
+      "expect": [
+        "jwt-validation"
+      ],
+      "id": "jwt-decode-only"
+    },
+    {
+      "code": "jwt.verify(token, secret, { algorithms: ['none'] });",
+      "expect": [
+        "jwt-validation"
+      ],
+      "id": "jwt-alg-none"
+    },
+    {
+      "code": "jwt.verify(token, secret, { ignoreExpiration: true });",
+      "expect": [
+        "jwt-validation"
+      ],
+      "id": "jwt-ignore-expiration"
+    },
+    {
+      "code": "user = jwt.decode(token, options={'verify_signature': False})",
+      "expect": [
+        "jwt-validation"
+      ],
+      "id": "jwt-python-no-verify",
+      "path": "src/case.py"
+    },
+    {
+      "code": "const doc = parser.parseXml(xml, { noent: true });",
+      "expect": [
+        "xxe"
+      ],
+      "id": "xxe-noent"
+    },
+    {
+      "code": "parser = etree.XMLParser(resolve_entities=True)",
+      "expect": [
+        "xxe"
+      ],
+      "id": "xxe-python-resolve-entities",
+      "path": "src/case.py"
+    },
+    {
+      "code": "const xml = '<!ENTITY xxe SYSTEM \"file:///etc/passwd\">';",
+      "expect": [
+        "xxe"
+      ],
+      "id": "xxe-entity-decl"
+    },
+    {
+      "code": "Object.assign({}, req.body);",
+      "expect": [
+        "prototype-pollution"
+      ],
+      "id": "proto-object-assign-body"
+    },
+    {
+      "code": "_.merge(settings, req.body);",
+      "expect": [
+        "prototype-pollution"
+      ],
+      "id": "proto-lodash-merge-body"
+    },
+    {
+      "code": "obj[req.body.key] = req.body.value;",
+      "expect": [
+        "prototype-pollution"
+      ],
+      "id": "proto-dynamic-key"
+    },
+    {
+      "code": "_.merge({}, JSON.parse(payload));",
+      "expect": [
+        "prototype-pollution"
+      ],
+      "id": "proto-merge-json-parse"
+    },
+    {
+      "code": "const re = /(a+)+$/;\nre.test(input);",
+      "expect": [
+        "redos"
+      ],
+      "id": "redos-nested-quantifier"
+    },
+    {
+      "code": "const re = new RegExp(req.query.pattern);",
+      "expect": [
+        "redos"
+      ],
+      "id": "redos-regexp-user-input"
+    },
+    {
+      "code": "if (token === req.headers['x-token']) { grant(); }",
+      "expect": [
+        "timing-compare"
+      ],
+      "id": "timing-token-compare"
+    },
+    {
+      "code": "if (password !== user.password) { deny(); }",
+      "expect": [
+        "timing-compare"
+      ],
+      "id": "timing-password-compare"
+    },
+    {
+      "code": "res.cookie('session', id, { httpOnly: false, secure: true });",
+      "expect": [
+        "insecure-cookie"
+      ],
+      "id": "cookie-httponly-false"
+    },
+    {
+      "code": "res.cookie('s', v, { sameSite: 'none' });",
+      "expect": [
+        "insecure-cookie"
+      ],
+      "id": "cookie-samesite-none-insecure"
+    },
+    {
+      "code": "resp.set_cookie('session', v, secure=False, httponly=True)",
+      "expect": [
+        "insecure-cookie"
+      ],
+      "id": "cookie-python-secure-false",
+      "path": "src/case.py"
+    },
+    {
+      "code": "const agent = new https.Agent({ rejectUnauthorized: false });",
+      "expect": [
+        "tls-verify-off"
+      ],
+      "id": "tls-verify-off"
+    },
+    {
+      "code": "const c = crypto.createCipheriv('aes-128-ecb', key, iv);",
+      "expect": [
+        "weak-cipher"
+      ],
+      "id": "weak-cipher-ecb"
+    },
+    {
+      "code": "const c = crypto.createCipher('aes192', password);",
+      "expect": [
+        "weak-cipher"
+      ],
+      "id": "weak-cipher-create-cipher"
+    },
+    {
+      "code": "cipher = AES.new(key, AES.MODE_ECB)",
+      "expect": [
+        "weak-cipher"
+      ],
+      "id": "weak-cipher-python-ecb",
+      "path": "src/case.py"
+    },
+    {
+      "code": "crypto.createHash('md5').update(pw);",
+      "expect": [
+        "weak-crypto"
+      ],
+      "id": "weak-crypto-md5"
+    },
+    {
+      "code": "const token = Math.random().toString(36);",
+      "expect": [
+        "insecure-random"
+      ],
+      "id": "insecure-random-token"
+    },
+    {
+      "code": "app.use(cors({ origin: '*', credentials: true }));",
+      "expect": [
+        "cors-wildcard-credentials"
+      ],
+      "id": "cors-wildcard-credentials"
+    },
+    {
+      "code": "const doc = await Doc.findById(req.params.id);",
+      "expect": [
+        "idor-hint"
+      ],
+      "id": "idor-find-by-id"
+    },
+    {
+      "code": "await User.delete({ where: { id: req.params.id } });",
+      "expect": [
+        "idor-hint"
+      ],
+      "id": "idor-delete-by-id"
+    },
+    {
+      "code": "const user = await User.create({ name: req.body.name, role: req.body.role });",
+      "expect": [
+        "authz-mass-assignment"
+      ],
+      "id": "authz-role-from-body"
+    },
+    {
+      "code": "user.isAdmin = req.body.isAdmin;",
+      "expect": [
+        "authz-mass-assignment"
+      ],
+      "id": "authz-isadmin-from-body"
+    },
+    {
+      "code": "eval(x); // vempire-ignore: dynamic-eval",
+      "expect": [
+        "dynamic-eval",
+        "suppression-without-justification"
+      ],
+      "id": "suppression-unjustified"
+    },
+    {
+      "code": "const marker = TODO_SECRET_MARKER;",
+      "expect": [
+        "todo-secret"
+      ],
+      "id": "custom-rule-match",
+      "options": {
+        "scanner": {
+          "customRules": [
+            {
+              "id": "todo-secret",
+              "pattern": "TODO_SECRET_MARKER",
+              "severity": "low"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "const rows = db.query('SELECT * FROM t WHERE id = ?', [id]);",
+      "expect": [],
+      "id": "neg-parameterised-query"
+    },
+    {
+      "code": "db.query('SELECT * FROM t WHERE id = ?', [req.params.id]);",
+      "expect": [],
+      "id": "neg-parameterised-query-req-id"
+    },
+    {
+      "code": "el.textContent = userInput;",
+      "expect": [],
+      "id": "neg-text-content"
+    },
+    {
+      "code": "el.innerHTML = DOMPurify.sanitize(html);",
+      "expect": [],
+      "id": "neg-innerhtml-dompurify"
+    },
+    {
+      "code": "const name = escapeHtml(req.query.name);\nel.innerHTML = name;",
+      "expect": [],
+      "id": "neg-innerhtml-sanitised-var"
+    },
+    {
+      "code": "el.innerHTML = '<b>hello</b>';",
+      "expect": [],
+      "id": "neg-innerhtml-static"
+    },
+    {
+      "code": "await fetch('https://api.example.com/data');",
+      "expect": [],
+      "id": "neg-fetch-literal"
+    },
+    {
+      "code": "await fetch(validateUrl(req.query.url));",
+      "expect": [],
+      "id": "neg-fetch-validated-url"
+    },
+    {
+      "code": "const dest = req.query.dest;\nif (!ALLOWED_HOSTS.includes(dest)) throw new Error('bad host');\nawait fetch(dest);",
+      "expect": [],
+      "id": "neg-fetch-allowlist-guard"
+    },
+    {
+      "code": "await fetch(`https://api.example.com/users/${id}`);",
+      "expect": [],
+      "id": "neg-fetch-fixed-host-template"
+    },
+    {
+      "code": "res.redirect('/dashboard');",
+      "expect": [],
+      "id": "neg-redirect-literal"
+    },
+    {
+      "code": "res.redirect(validateRedirect(req.query.next));",
+      "expect": [],
+      "id": "neg-redirect-validated"
+    },
+    {
+      "code": "const next = req.query.next;\nif (!next.startsWith('/')) throw new Error('bad');\nres.redirect(next);",
+      "expect": [],
+      "id": "neg-redirect-relative-guard"
+    },
+    {
+      "code": "fs.readFile(path.join(BASE, path.basename(req.query.file)), cb);",
+      "expect": [],
+      "id": "neg-readfile-basename"
+    },
+    {
+      "code": "fs.readFile('/etc/hostname', 'utf8', cb);",
+      "expect": [],
+      "id": "neg-readfile-literal"
+    },
+    {
+      "code": "execFile('git', ['log', branch], cb);",
+      "expect": [],
+      "id": "neg-execfile-args"
+    },
+    {
+      "code": "const branch = req.query.branch;\nexecFile('git', ['log', branch], cb);",
+      "expect": [],
+      "id": "neg-execfile-tainted-arg-array"
+    },
+    {
+      "code": "spawn('ls', [dir], { shell: false });",
+      "expect": [],
+      "id": "neg-spawn-args-no-shell"
+    },
+    {
+      "code": "subprocess.run(['ls', dirname], check=True)",
+      "expect": [],
+      "id": "neg-subprocess-list",
+      "path": "src/case.py"
+    },
+    {
+      "code": "const user = jwt.verify(token, secret, { algorithms: ['HS256'] });",
+      "expect": [],
+      "id": "neg-jwt-verify-hs256"
+    },
+    {
+      "code": "cfg = yaml.safe_load(data)\ncfg2 = yaml.load(data, Loader=yaml.SafeLoader)",
+      "expect": [],
+      "id": "neg-yaml-safe-load",
+      "path": "src/case.py"
+    },
+    {
+      "code": "obj = json.loads(request.data)",
+      "expect": [],
+      "id": "neg-json-loads",
+      "path": "src/case.py"
+    },
+    {
+      "code": "res.cookie('session', id, { httpOnly: true, secure: true, sameSite: 'lax' });",
+      "expect": [],
+      "id": "neg-cookie-secure"
+    },
+    {
+      "code": "res.cookie('s', v, { sameSite: 'none', secure: true, httpOnly: true });",
+      "expect": [],
+      "id": "neg-cookie-samesite-none-secure"
+    },
+    {
+      "code": "const ok = crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));",
+      "expect": [],
+      "id": "neg-timing-safe-equal"
+    },
+    {
+      "code": "Object.assign({}, pick(req.body, ['name']));",
+      "expect": [],
+      "id": "neg-object-assign-pick"
+    },
+    {
+      "code": "const safe = sanitizeObject(req.body);\n_.merge({}, safe);",
+      "expect": [],
+      "id": "neg-merge-sanitised-object"
+    },
+    {
+      "code": "Object.assign({}, defaults, { theme: 'dark' });",
+      "expect": [],
+      "id": "neg-object-assign-literals"
+    },
+    {
+      "code": "const id = parseInt(req.params.id, 10);\ndb.query(`SELECT * FROM t WHERE id = ${id}`);",
+      "expect": [],
+      "id": "neg-sql-parseint-interpolation"
+    },
+    {
+      "code": "// eval(userInput) would be dangerous here\nconst x = 1;",
+      "expect": [],
+      "id": "neg-comment-mentions-eval"
+    },
+    {
+      "code": "const re = /^[a-z]+$/;\nre.test(name);",
+      "expect": [],
+      "id": "neg-safe-regex"
+    },
+    {
+      "code": "const re = new RegExp(escapeRegExp(req.query.q));",
+      "expect": [],
+      "id": "neg-regexp-escaped-input"
+    },
+    {
+      "code": "const doc = await Doc.findOne({ where: { id: req.params.id, ownerId: req.user.id } });",
+      "expect": [],
+      "id": "neg-idor-owner-scoped"
+    },
+    {
+      "code": "await User.create({ name: req.body.name, email: req.body.email });",
+      "expect": [],
+      "id": "neg-mass-assignment-safe-fields"
+    },
+    {
+      "code": "eval(buildConstant); // vempire-ignore: dynamic-eval -- buildConstant is generated at build time, never user input",
+      "expect": [],
+      "id": "neg-suppression-justified-same-line"
+    },
+    {
+      "code": "// vempire-ignore-next-line: dynamic-eval -- fixture expression from our own test data\n eval(fixtureExpr);",
+      "expect": [],
+      "id": "neg-suppression-justified-next-line"
+    },
+    {
+      "code": "eval(x);",
+      "expect": [],
+      "id": "neg-disabled-rule",
+      "options": {
+        "scanner": {
+          "disabledRules": [
+            "dynamic-eval"
+          ]
+        }
+      }
+    },
+    {
+      "code": "fs.chmodSync(file, 0o600);",
+      "expect": [],
+      "id": "neg-chmod-600"
+    },
+    {
+      "code": "const c = crypto.createCipheriv('aes-256-gcm', key, iv);",
+      "expect": [],
+      "id": "neg-aes-gcm"
+    },
+    {
+      "code": "crypto.createHash('sha256').update(data);",
+      "expect": [],
+      "id": "neg-sha256"
+    },
+    {
+      "code": "const token = crypto.randomBytes(32).toString('hex');",
+      "expect": [],
+      "id": "neg-random-bytes-token"
+    },
+    {
+      "code": "app.use(cors({ origin: ['https://app.example.com'], credentials: true }));",
+      "expect": [],
+      "id": "neg-cors-allowlist-credentials"
+    },
+    {
+      "code": "if (status === 'active') { show(); }",
+      "expect": [],
+      "id": "neg-status-compare"
+    },
+    {
+      "code": "const hash = await bcrypt.hash(password, 12);",
+      "expect": [],
+      "id": "neg-bcrypt-hash"
+    },
+    {
+      "code": "let dest = req.query.dest;\ndest = 'https://api.example.com/data';\nawait fetch(dest);",
+      "expect": [],
+      "id": "neg-taint-cleared-by-reassignment"
+    },
+    {
+      "id": "idor-taint-var",
+      "code": "const id = req.params.id;\nconst doc = await Doc.findById(id);",
+      "expect": [
+        "idor-hint"
+      ]
+    },
+    {
+      "id": "path-traversal-writefile-req",
+      "code": "fs.writeFile(req.query.path, data, cb);",
+      "expect": [
+        "path-traversal"
+      ]
+    },
+    {
+      "id": "cookie-document-session",
+      "code": "document.cookie = 'session=' + sessionId;",
+      "expect": [
+        "insecure-cookie"
+      ]
+    },
+    {
+      "id": "redos-taint-var",
+      "code": "const pattern = req.query.pattern;\nconst re = new RegExp(pattern);",
+      "expect": [
+        "redos"
+      ]
+    },
+    {
+      "id": "proto-merge-parsed-taint",
+      "code": "const cfg = JSON.parse(req.body.cfg);\n_.merge(defaults, cfg);",
+      "expect": [
+        "prototype-pollution"
+      ]
+    },
+    {
+      "id": "timing-apikey-compare",
+      "code": "if (apiKey == expectedKey) { grant(); }",
+      "expect": [
+        "timing-compare"
+      ]
+    },
+    {
+      "id": "neg-redirect-encoded-next",
+      "code": "res.redirect('/login?next=' + encodeURIComponent(req.query.next));",
+      "expect": []
+    },
+    {
+      "id": "neg-fetch-encoded-query",
+      "code": "await fetch('https://api.example.com/search?q=' + encodeURIComponent(req.query.q));",
+      "expect": []
+    },
+    {
+      "id": "neg-sql-number-interpolation",
+      "code": "db.query(`SELECT * FROM t WHERE id = ${Number(id)}`);",
+      "expect": []
+    },
+    {
+      "id": "neg-execfile-req-arg-array",
+      "code": "execFile('git', ['log', req.query.branch], cb);",
+      "expect": []
+    },
+    {
+      "id": "neg-innerhtml-escaped-template",
+      "code": "el.innerHTML = `<b>${escapeHtml(name)}</b>`;",
+      "expect": []
+    },
+    {
+      "id": "neg-sanitise-reassignment",
+      "code": "let name = req.query.name;\nname = escapeHtml(name);\nel.innerHTML = name;",
+      "expect": []
+    },
+    {
+      "id": "neg-allowlist-ternary",
+      "code": "const dest = ALLOWED_HOSTS.includes(req.query.dest) ? req.query.dest : 'https://api.example.com';\nawait fetch(dest);",
+      "expect": []
+    },
+    {
+      "id": "neg-json-parse-body",
+      "code": "const data = JSON.parse(req.body.payload);",
+      "expect": []
+    },
+    {
+      "id": "neg-math-random-jitter",
+      "code": "const delay = Math.random() * 1000;",
+      "expect": []
+    },
+    {
+      "id": "neg-document-cookie-theme",
+      "code": "document.cookie = 'theme=dark; Secure; SameSite=Lax';",
+      "expect": []
+    }
+  ],
+  "description": "Labelled scanner corpus: each case is a snippet (all lines treated as added) with the exact multiset of line-finding ids expected. Empty expect = negative (must produce no line findings). Run: node scripts/benchmark.js",
+  "version": 1
+}

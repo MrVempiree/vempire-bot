@@ -15,7 +15,7 @@ Vempire Bot welcomes contributors, triages issues, and — its main differentiat
 
 - **CI green:** the badge above links to the live workflow runs on this repository (Node 20 and 22).
 - **Dogfooded:** Vempire Bot is installed on [its own repository](https://github.com/MrVempiree/vempire-bot) with the 30-minute sweep and safe fork-PR support enabled — see [`.github/workflows/vempire-bot.yml`](.github/workflows/vempire-bot.yml) and the [Actions tab](https://github.com/MrVempiree/vempire-bot/actions).
-- **Releases:** [v0.1.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.1.0) · [v0.2.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.2.0) · [v0.3.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.3.0) · [v0.4.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.4.0)
+- **Releases:** [v0.1.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.1.0) · [v0.2.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.2.0) · [v0.3.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.3.0) · [v0.4.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.4.0) · [v0.5.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.5.0) · [v0.6.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.6.0) · [v0.7.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.7.0)
 - **AI preset:** recommended setup is NVIDIA NIM + **Qwen4 35B** (`qwen/qwen4-35b-a3b`, verifier reuses Qwen4) via the `VEMPIRE_AI_API_KEY` GitHub secret. AI toggles and the Qwen4 preset are on by default; AI runs only when that secret exists. No key is stored in this repository.
 
 ## Adopters
@@ -154,10 +154,36 @@ No `contents: write` is needed or requested.
 Requires Node.js 20+. Zero runtime dependencies.
 
 ```bash
-npm test        # full test suite (mocked GitHub API)
-npm run check   # syntax check for every source file
-npm run simulate  # dry-run fixture simulation, prints would-be comments
+npm test            # full test suite (mocked GitHub API)
+npm run check       # syntax check for every source file
+npm run simulate    # dry-run fixture simulation, prints would-be comments
+npm run coverage    # tests under Node's built-in coverage reporter
+npm run coverage:check  # same, plus a hard gate (lines 85% / branches 65% / functions 65%)
 ```
+
+### Developer CLI (local, read-only)
+
+The same deterministic scanner that reviews PR diffs can run on files on
+disk. It never executes or modifies the code it scans, follows no
+symlinks, and skips `node_modules`/`.git`/binary/oversized files.
+
+```bash
+node src/cli.js scan <path>                 # text report
+node src/cli.js scan <path> --json          # machine-readable findings
+node src/cli.js scan <path> --sarif         # SARIF 2.1.0 for code-scanning upload
+node src/cli.js scan <path> --fail-on critical
+node src/cli.js index <path>                # symbols, imports, blast radius
+node src/cli.js plan <path>                 # prioritised, chunked review plan
+```
+
+Exit codes: `0` = no finding at/above `--fail-on` (default `high`),
+`1` = findings at/above it, `2` = usage or I/O error. Supporting modules:
+`src/repo-index.js` (symbols/imports/call-graph-lite/blast radius —
+regex-based navigation aid, not a compiler), `src/sarif.js`,
+`src/owners.js` (CODEOWNERS parsing, last-match-wins, path labels),
+`src/review-plan.js` (file prioritisation, chunking, coverage-of-change
+reporting) and `src/coverage-report.js` (Node coverage parsing + gate).
+Seeded fuzz/property tests for these live in `tests/fuzz.test.js`.
 
 ## Troubleshooting
 
@@ -172,6 +198,6 @@ npm run simulate  # dry-run fixture simulation, prints would-be comments
 MIT © Lavish Gangwar. See [LICENSE](LICENSE).
 
 
-## v0.6 safety
+## v0.7 safety
 
 Provider URLs are SSRF-guarded (private/metadata/localhost blocked), issue/PR text is wrapped as untrusted data with prompt-injection detection, secret redaction covers JWT/cloud/npm/payment/basic-auth keys, review profiles `fast|balanced|deep|security` via `ai.profile`, and run summaries include token/cost accounting.

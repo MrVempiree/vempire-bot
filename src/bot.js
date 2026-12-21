@@ -19,6 +19,8 @@ const {
 const { isDependencyPr, dependencyFiles, isConflicted, groupReleaseNotes } = require('./parity');
 const { auditQuality } = require('./quality');
 const { buildContributionQuery, filterOpportunities, MAX_OPPORTUNITIES } = require('./contribute');
+const { prioritizeFiles, buildReviewPlan } = require('./review-plan');
+const { labelsForPaths } = require('./owners');
 
 class RateLimiter {
   constructor(maxComments) {
@@ -201,10 +203,14 @@ class VempireBot {
       }
     }
 
+    try {
+      const pathLabels = labelsForPaths(files.map((f) => f.filename || f.path || ''));
+      if (pathLabels.length) await this.applyLabels(pr.number, pathLabels, await this.github.listLabels().catch(() => []), pr.labels);
+    } catch { this.record({ type: 'path-labels-failed', issue: pr.number }); }
     const headSha = pr.head && pr.head.sha ? pr.head.sha : 'unknown';
     let analysis = null;
     if (features.securityScan) {
-      analysis = analyzePullRequest(files);
+      analysis = analyzePullRequest(files, this.config);
       if (!comments.hasMarker(existingComments, 'security-scan', headSha)) {
         await this.postComment(pr.number, comments.securitySummaryComment({ analysis, headSha }), 'security-scan');
         // Inline findings: only on added lines that exist in the diff.
@@ -237,7 +243,11 @@ class VempireBot {
 
     if (features.aiReview && this.ai && this.ai.enabled
       && !comments.hasMarker(existingComments, 'ai-review', headSha)) {
-      const review = await this.ai.reviewPullRequest({ title: pr.title, files }).catch(() => null);
+      const plan = buildReviewPlan(files);
+      this.record({ type: 'review-plan', issue: pr.number, chunks: plan.chunks.length, coverage: plan.coverage });
+      const byPath = new Map(files.map((f) => [f.filename || f.path, f]));
+      const ordered = prioritizeFiles(files).map((entry) => byPath.get(entry.path)).filter(Boolean);
+      const review = await this.ai.reviewPullRequest({ title: pr.title, files: ordered }).catch(() => null);
       if (review) {
         await this.postComment(pr.number, comments.aiReviewComment({ review, headSha }), 'ai-review');
       } else {
@@ -440,7 +450,7 @@ class VempireBot {
     }
     const headSha = pr && pr.head && pr.head.sha ? pr.head.sha : 'unknown';
     const files = await this.github.listPullFiles(issue.number).catch(() => []);
-    const analysis = analyzePullRequest(files);
+    const analysis = analyzePullRequest(files, this.config);
     await this.postComment(issue.number, comments.securitySummaryComment({
       analysis,
       headSha,

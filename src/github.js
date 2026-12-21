@@ -8,6 +8,8 @@
 const PAGE_SIZE = 100;
 const MAX_LIST_ITEMS = 300; // hard cap per list call (files/comments/labels)
 const MAX_RETRY_AFTER_MS = 30000; // never wait longer than this on Retry-After
+const DEFAULT_MAX_RESPONSE_BYTES = 10485760; // 10 MiB hard cap per response
+const DEFAULT_TIMEOUT_MS = 30000;
 
 function defaultSleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,11 +54,48 @@ function headerValue(headers, name) {
   return null;
 }
 
+// Read a response body with a hard byte cap, streaming when possible.
+async function readBodyCapped(response, maxBytes) {
+  const declared = Number(headerValue(response.headers, 'content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    if (response.body && typeof response.body.cancel === 'function') {
+      try { await response.body.cancel(); } catch { /* already closed */ }
+    }
+    throw new Error('GitHub API response too large');
+  }
+  if (response.body && typeof response.body.getReader === 'function') {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value || []);
+      total += chunk.byteLength;
+      if (total > maxBytes) {
+        try { await reader.cancel(); } catch { /* already closed */ }
+        throw new Error('GitHub API response too large');
+      }
+      chunks.push(chunk);
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+    return new TextDecoder().decode(merged);
+  }
+  const text = typeof response.text === 'function' ? await response.text() : '';
+  if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > maxBytes) {
+    throw new Error('GitHub API response too large');
+  }
+  return text;
+}
+
 class GitHubClient {
   constructor({
     token, owner, repo, apiUrl = 'https://api.github.com',
     fetchImpl = globalThis.fetch, dryRun = false,
     maxRetries = 2, retryBaseMs = 500, sleepImpl = defaultSleep,
+    timeoutMs = DEFAULT_TIMEOUT_MS, maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   }) {
     this.token = token || '';
     this.owner = owner;
@@ -66,6 +105,10 @@ class GitHubClient {
     this.dryRun = dryRun;
     this.maxRetries = Math.max(0, Math.min(5, Math.floor(maxRetries) || 0));
     this.retryBaseMs = Math.max(0, Math.min(10000, retryBaseMs || 0));
+    this.timeoutMs = Math.max(1, Math.min(120000, Math.floor(timeoutMs) || DEFAULT_TIMEOUT_MS));
+    this.maxResponseBytes = Math.max(
+      1024, Math.min(52428800, Math.floor(maxResponseBytes) || DEFAULT_MAX_RESPONSE_BYTES),
+    );
     this.sleepImpl = sleepImpl;
     this.writes = []; // recorded write attempts (useful for dry-run + tests)
     this.retries = []; // recorded retry decisions (method/path/status/delay)
@@ -87,35 +130,89 @@ class GitHubClient {
       if (this.dryRun) return { data: { dryRun: true, method, path }, headers: null };
     }
     const url = /^https?:\/\//i.test(path) ? path : `${this.apiUrl}${path}`;
-    // Retry transient failures with backoff: reads retry on 429/5xx,
-    // writes retry only on 429 (a 5xx write may already have been
-    // processed, and GitHub has no idempotency key, so retrying could
-    // double-post a comment).
+    // Never send the token off-origin, even if a caller passes a full URL.
+    if (!this.isSameOrigin(url)) {
+      throw new Error(`GitHub API ${method} request blocked: off-origin URL`);
+    }
+    // Error messages carry method + path only (no query string, no token,
+    // no response body) so nothing sensitive can leak into logs/comments.
+    const safePath = String(path).split('?')[0];
+    // Retry transient failures with backoff: reads retry on 429/5xx and
+    // network errors, writes retry only on 429 (a 5xx/network-failed write
+    // may already have been processed, and GitHub has no idempotency key,
+    // so retrying could double-post a comment).
     for (let attempt = 0; ; attempt += 1) {
-      const response = await this.fetchImpl(url, {
-        method,
-        headers: {
-          Accept: 'application/vnd.github+json',
-          'X-GitHub-Api-Version': '2022-11-28',
-          'User-Agent': 'vempire-bot',
-          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
-          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+      const aborted = new Promise((_, reject) => {
+        controller.signal.addEventListener('abort', () => {
+          const error = new Error('GitHub API request timed out');
+          error.name = 'AbortError';
+          reject(error);
+        }, { once: true });
       });
-      if (response.status === 204) return { data: null, headers: response.headers || null };
-      const text = await response.text();
+      let response;
+      let text;
+      try {
+        response = await Promise.race([
+          this.fetchImpl(url, {
+            method,
+            headers: {
+              Accept: 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+              'User-Agent': 'vempire-bot',
+              ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+              ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+            },
+            body: body !== undefined ? JSON.stringify(body) : undefined,
+            redirect: 'error', // never follow a redirect with the token
+            signal: controller.signal,
+          }),
+          aborted,
+        ]);
+        if (response.redirected === true
+          || (response.status >= 300 && response.status < 400)) {
+          if (response.body && typeof response.body.cancel === 'function') {
+            try { await response.body.cancel(); } catch { /* already closed */ }
+          }
+          const error = new Error(`GitHub API ${method} ${safePath} failed: redirect blocked`);
+          error.status = response.status;
+          throw error;
+        }
+        if (response.status === 204) return { data: null, headers: response.headers || null };
+        // Timeout covers the body download too, and the body is capped.
+        text = await Promise.race([
+          readBodyCapped(response, this.maxResponseBytes),
+          aborted,
+        ]);
+      } catch (error) {
+        const transient = error && (
+          error.name === 'AbortError' || error.name === 'TimeoutError'
+          || error.name === 'TypeError'
+          || ['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EAI_AGAIN', 'UND_ERR_SOCKET']
+            .includes(error.code)
+        );
+        if (!isWrite && transient && attempt < this.maxRetries) {
+          const delayMs = retryDelayMs(null, attempt, this.retryBaseMs);
+          this.retries.push({ method, path: safePath, status: 0, attempt: attempt + 1, delayMs });
+          await this.sleepImpl(delayMs);
+          continue;
+        }
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch { data = null; }
       if (response.ok) return { data, headers: response.headers || null };
       const retryable = response.status === 429 || (!isWrite && response.status >= 500);
       if (!retryable || attempt >= this.maxRetries) {
-        const error = new Error(`GitHub API ${method} ${path} failed with ${response.status}`);
+        const error = new Error(`GitHub API ${method} ${safePath} failed with ${response.status}`);
         error.status = response.status;
         throw error;
       }
       const delayMs = retryDelayMs(response.headers || null, attempt, this.retryBaseMs);
-      this.retries.push({ method, path, status: response.status, attempt: attempt + 1, delayMs });
+      this.retries.push({ method, path: safePath, status: response.status, attempt: attempt + 1, delayMs });
       await this.sleepImpl(delayMs);
     }
   }
@@ -256,6 +353,7 @@ class GitHubClient {
 }
 
 module.exports = {
-  GitHubClient, parseLinkHeader, retryDelayMs,
+  GitHubClient, parseLinkHeader, retryDelayMs, readBodyCapped,
   PAGE_SIZE, MAX_LIST_ITEMS, MAX_RETRY_AFTER_MS,
+  DEFAULT_MAX_RESPONSE_BYTES, DEFAULT_TIMEOUT_MS,
 };

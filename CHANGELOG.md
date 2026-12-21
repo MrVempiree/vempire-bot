@@ -2,6 +2,37 @@
 
 All notable changes to Vempire Bot are documented here.
 
+## [0.7.0] - Unreleased
+
+Developer tooling release (local/CI only; bot behaviour unchanged). The
+`v0.7.0` tag is not published yet — until it is, pin the previous release
+in your caller workflow.
+
+- Local developer CLI (`src/cli.js`, `bin: vempire-bot`): `scan <path>`
+  runs the deterministic PR scanner on files on disk (read-only, no
+  symlink following, dependency/binary/oversized files skipped) with
+  text, `--json` and `--sarif` output, `--fail-on
+  low|medium|high|critical|none`, and exit codes 0/1/2; `index <path>`
+  summarises symbols/imports/blast radius; `plan <path>` prints a
+  prioritised, chunked review plan with CODEOWNERS reviewers and labels.
+- `src/repo-index.js`: regex-based symbol/import extraction, reverse
+  import edges, name-based call-graph-lite and transitive blast radius.
+  Navigation aid only — dynamic requires and metaprogramming can be missed.
+- `src/sarif.js`: SARIF 2.1.0 export (rules, levels, fingerprints) with
+  secret redaction before anything is written.
+- `src/owners.js`: CODEOWNERS parser (GitHub last-match-wins semantics),
+  reviewer suggestion and deterministic path labels.
+- `src/review-plan.js`: explainable file prioritisation, greedy chunking
+  and coverage-of-change reporting.
+- `src/coverage-report.js` + `scripts/coverage-gate.js`:
+  `npm run coverage` / `npm run coverage:check` using Node's built-in
+  `--experimental-test-coverage`, gated at lines 85% / branches 65% /
+  functions 65% (raise via `VEMPIRE_COVERAGE_*` env vars).
+- CI: Node 20/22/24 matrix, per-ref concurrency (main never cancelled),
+  10-minute job timeouts, CLI smoke steps and a dedicated coverage job.
+- Tests: 15 new developer-tool and seeded fuzz/property tests
+  (`tests/devtools.test.js`, `tests/fuzz.test.js`).
+
 ## [0.6.0] - 2026-12-19
 
 - `/vempire quality` (owner/member/collaborator only): repository health audit via GitHub API — README/LICENSE/SECURITY/CONTRIBUTING/CI workflow/tests/.gitignore presence, recent CI status, stale backlog — score /100 with grade and actionable fix checklist. Toggle `features.quality`, duplicate-marker protected. Also via `/vempire do code quality check karo`.

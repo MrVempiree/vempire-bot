@@ -52,6 +52,13 @@ const DEFAULT_CONFIG = Object.freeze({
     timeoutMs: 30000,
     profile: 'balanced',
     costPer1kTokens: 0,
+    // Hard caps for every AI call: completion size, total tokens per run
+    // (0 = no budget), response body size, and transient-failure retries.
+    maxTokens: 1024,
+    tokenBudget: 100000,
+    maxResponseBytes: 262144,
+    maxRetries: 2,
+    retryBaseMs: 250,
   }),
 });
 
@@ -125,6 +132,11 @@ function normalizeConfig(input) {
     timeoutMs: Math.round(clampNumber(rawAi.timeoutMs, 1000, 120000, DEFAULT_CONFIG.ai.timeoutMs, warnings, 'ai.timeoutMs')),
     profile: ['fast','balanced','deep','security'].includes(rawAi.profile) ? rawAi.profile : 'balanced',
     costPer1kTokens: clampNumber(rawAi.costPer1kTokens, 0, 1000, 0, warnings, 'ai.costPer1kTokens'),
+    maxTokens: Math.round(clampNumber(rawAi.maxTokens, 1, 32768, DEFAULT_CONFIG.ai.maxTokens, warnings, 'ai.maxTokens')),
+    tokenBudget: Math.round(clampNumber(rawAi.tokenBudget, 0, 10000000, DEFAULT_CONFIG.ai.tokenBudget, warnings, 'ai.tokenBudget')),
+    maxResponseBytes: Math.round(clampNumber(rawAi.maxResponseBytes, 1024, 5242880, DEFAULT_CONFIG.ai.maxResponseBytes, warnings, 'ai.maxResponseBytes')),
+    maxRetries: Math.round(clampNumber(rawAi.maxRetries, 0, 5, DEFAULT_CONFIG.ai.maxRetries, warnings, 'ai.maxRetries')),
+    retryBaseMs: Math.round(clampNumber(rawAi.retryBaseMs, 0, 10000, DEFAULT_CONFIG.ai.retryBaseMs, warnings, 'ai.retryBaseMs')),
   };
   if (ai.baseUrl && !/^https:\/\//i.test(ai.baseUrl)) {
     warnings.push('ai.baseUrl must start with https://; AI disabled');

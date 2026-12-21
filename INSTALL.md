@@ -2,7 +2,7 @@
 
 ## 1. Add the caller workflow
 
-Copy `examples/caller-workflow.yml` from this repository to `.github/workflows/vempire-bot.yml` in **your** repository. It subscribes to issue, issue-comment, pull-request, workflow-run, and a 30-minute schedule sweep (backfills missed welcomes/labels/merge thanks, plus stale reminders) with least-privilege permissions:
+Copy `examples/caller-workflow.yml` from this repository to `.github/workflows/vempire-bot.yml` in **your** repository. It pins `MrVempiree/vempire-bot@v0.7.0`; that tag is pending release, so until it is published pin the previous released tag instead (the workflow will fail to resolve an unpublished tag). It subscribes to issue, issue-comment, pull-request, workflow-run, and a 30-minute schedule sweep (backfills missed welcomes/labels/merge thanks, plus stale reminders) with least-privilege permissions:
 
 ```yaml
 permissions:
@@ -74,6 +74,20 @@ Fork PRs are supported safely. The caller workflow uses `pull_request_target`, w
 - Never add a checkout of the PR head ref/SHA, and never run build/test scripts from the contributor's branch in this workflow.
 
 If you do not need fork PR comments, you may switch the trigger to plain `pull_request`; fork tokens there are read-only, so comments/labels will not post on fork PRs (a GitHub safety property).
+
+## Local scan before you install (optional)
+
+With Node.js 20+ and a clone of this repository you can run the same
+deterministic scanner locally, read-only, against any directory:
+
+```bash
+node src/cli.js scan /path/to/your/repo            # exit 1 if high+ findings
+node src/cli.js scan /path/to/your/repo --sarif > results.sarif
+node src/cli.js index /path/to/your/repo           # symbols/imports/blast radius
+node src/cli.js plan /path/to/your/repo            # prioritised review chunks
+```
+
+No token or network access is needed, and scanned code is never executed.
 
 ## Disabling
 
