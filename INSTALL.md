@@ -2,7 +2,7 @@
 
 ## 1. Add the caller workflow
 
-Copy `examples/caller-workflow.yml` from this repository to `.github/workflows/vempire-bot.yml` in **your** repository. It pins `MrVempiree/vempire-bot@v0.7.0`; that tag is pending release, so until it is published pin the previous released tag instead (the workflow will fail to resolve an unpublished tag). It subscribes to issue, issue-comment, pull-request, workflow-run, and a 30-minute schedule sweep (backfills missed welcomes/labels/merge thanks, plus stale reminders) with least-privilege permissions:
+Copy `examples/caller-workflow.yml` from this repository to `.github/workflows/vempire-bot.yml` in **your** repository. It pins `MrVempiree/vempire-bot@v0.7.0`, the current release (252 tests passing). It subscribes to issue, issue-comment, pull-request, workflow-run, and a 30-minute schedule sweep (backfills missed welcomes/labels/merge thanks, plus stale reminders) with least-privilege permissions:
 
 ```yaml
 permissions:

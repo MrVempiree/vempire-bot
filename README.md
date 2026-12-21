@@ -9,11 +9,26 @@ A security-first GitHub community helper by **Lavish Gangwar** ([@MrVempiree](ht
 
 Vempire Bot welcomes contributors, triages issues, and — its main differentiator — gives every pull request a **deterministic security risk score with reasons**, without needing any AI service. It is assistive only: it comments and labels, and never approves, merges, closes, assigns, or edits code.
 
-> **Validation status (honest):** covered by an automated test suite with a mocked GitHub API, a local dry-run simulation, and green CI on Node 20/22. It is installed on its own repository. Treat the first live run on a new repository as a trial: start with `dryRun: true`.
+> **Validation status (honest):** covered by an automated test suite with a mocked GitHub API, a local dry-run simulation, and green CI on Node 20, 22 and 24. It is installed on its own repository. Treat the first live run on a new repository as a trial: start with `dryRun: true`.
+
+**Current version: v0.7.0** (252 tests passing; see
+[Tests](#tests) and the
+[v0.7.0 release](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.7.0)).
+
+## Problem
+
+Small open-source repositories get the same maintainer load on repeat:
+welcoming first-time contributors, triaging issues, labelling PRs by
+size, and — the part that actually matters — noticing when a pull
+request touches auth, CI workflows or secret-shaped strings. Vempire
+Bot automates the repetitive parts inside GitHub Actions and gives
+every PR a deterministic security risk score with reasons, while
+staying assistive only: it comments and labels, and never approves,
+merges, closes, assigns, or edits code.
 
 ## Live proof
 
-- **CI green:** the badge above links to the live workflow runs on this repository (Node 20 and 22).
+- **CI green:** the badge above links to the live workflow runs on this repository (Node 20, 22 and 24).
 - **Dogfooded:** Vempire Bot is installed on [its own repository](https://github.com/MrVempiree/vempire-bot) with the 30-minute sweep and safe fork-PR support enabled — see [`.github/workflows/vempire-bot.yml`](.github/workflows/vempire-bot.yml) and the [Actions tab](https://github.com/MrVempiree/vempire-bot/actions).
 - **Releases:** [v0.1.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.1.0) · [v0.2.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.2.0) · [v0.3.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.3.0) · [v0.4.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.4.0) · [v0.5.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.5.0) · [v0.6.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.6.0) · [v0.7.0](https://github.com/MrVempiree/vempire-bot/releases/tag/v0.7.0)
 - **AI preset:** recommended setup is NVIDIA NIM + **Qwen4 35B** (`qwen/qwen4-35b-a3b`, verifier reuses Qwen4) via the `VEMPIRE_AI_API_KEY` GitHub secret. AI toggles and the Qwen4 preset are on by default; AI runs only when that secret exists. No key is stored in this repository.
@@ -82,6 +97,16 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 - **Resilient API client:** retries transient 429/5xx failures with backoff (honouring `Retry-After`, capped); writes retry only on 429 so a comment can never double-post.
 - **Run summary:** every run writes a structured summary (actions taken / skipped / errors) to the Actions job summary page. It never contains secrets.
 
+## Install
+
+Vempire Bot runs as a GitHub Actions caller workflow in your
+repository — there is no server to host and no app to install. Pin
+the current release in the caller workflow:
+
+```yaml
+uses: MrVempiree/vempire-bot@v0.7.0
+```
+
 ## Quick start
 
 1. Copy [`examples/caller-workflow.yml`](examples/caller-workflow.yml) to `.github/workflows/vempire-bot.yml` in your repository.
@@ -90,6 +115,27 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 4. First run: set `"dryRun": true` in `.vempire.json`, open a test issue/PR, and read the workflow log. Then set it back to `false`.
 
 Full steps: [INSTALL.md](INSTALL.md). Design notes: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Example
+
+With the bot installed, a maintainer can comment on any issue or PR:
+
+```text
+/vempire scan
+```
+
+and the bot re-runs its deterministic security summary on that PR —
+risk score, per-reason breakdown and reviewer checklist — as a single
+comment. `/vempire help` lists every command. For a local, offline
+look at the same scanner, run it against files on disk (see
+[Developer CLI](#developer-cli-local-read-only)):
+
+```bash
+node src/cli.js scan <path>
+```
+
+Start any new repository with `"dryRun": true` so the first runs log
+every intended comment/label without posting.
 
 ## Configuration (`.vempire.json`)
 
@@ -193,11 +239,47 @@ Seeded fuzz/property tests for these live in `tests/fuzz.test.js`.
 - **Too many comments:** lower `thresholds.maxCommentsPerRun`, or disable features you do not want.
 - **Disable completely:** set `"enabled": false` in `.vempire.json`, or delete/disable the caller workflow.
 
+## Tests
+
+```bash
+npm test            # full test suite (mocked GitHub API)
+npm run check       # syntax check for every source file
+npm run simulate    # dry-run fixture simulation
+```
+
+**252 tests passing** at v0.7.0 (`npm test`, mocked GitHub API), with
+green CI on Node 20, 22 and 24. Seeded fuzz/property tests for the
+scanner/CLI modules live in `tests/fuzz.test.js`.
+
+## Limitations
+
+- Assistive only by design: it never approves, merges, closes,
+  assigns or edits code, and it only applies labels that already
+  exist in your repository — create the labels first.
+- The PR risk score is deterministic pattern matching over the diff,
+  not a full security audit: it can miss context-dependent flaws and
+  flag safe code. A human still reviews.
+- AI features are off until you provide a provider secret and enable
+  the toggles; without them only the deterministic features run.
+- CI failure diagnosis reads job/step metadata only — it does not
+  read workflow logs, and its output is labelled hypotheses, not a
+  proven root cause.
+
+## Responsible use
+
+Install Vempire Bot only on repositories you maintain. It never
+checks out or executes contributor PR code, maintainer commands are
+restricted to owner/member/collaborator commenters, and API keys
+belong only in GitHub secrets — never in code, config, chat, issues
+or comments. If a key is ever exposed, revoke/rotate it with the
+provider immediately.
+
+## v0.7.0 safety notes
+
+Provider URLs are SSRF-guarded (private/metadata/localhost blocked), issue/PR text is wrapped as untrusted data with prompt-injection detection, secret redaction covers JWT/cloud/npm/payment/basic-auth keys, review profiles `fast|balanced|deep|security` via `ai.profile`, and run summaries include token/cost accounting.
+
 ## License
 
 MIT © Lavish Gangwar. See [LICENSE](LICENSE).
 
 
-## v0.7 safety
-
-Provider URLs are SSRF-guarded (private/metadata/localhost blocked), issue/PR text is wrapped as untrusted data with prompt-injection detection, secret redaction covers JWT/cloud/npm/payment/basic-auth keys, review profiles `fast|balanced|deep|security` via `ai.profile`, and run summaries include token/cost accounting.
