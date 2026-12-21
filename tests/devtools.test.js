@@ -141,13 +141,15 @@ test('cli parseArgs validates commands and flags', () => {
 });
 
 test('cli scan/index/plan on a temp tree with exit codes', () => {
-  // Repo-local temp dir: os.tmpdir() may be a small/full tmpfs in CI sandboxes.
-  const dir = fs.mkdtempSync(path.join(__dirname, '.tmp-vempire-cli-'));
+  // Temp tree OUTSIDE tests/: a *.test.js fixture under tests/ can be
+  // discovered by node --test mid-run on fast CI runners, then deleted
+  // in finally before the runner spawns it (CI failure, local pass).
+  const dir = fs.mkdtempSync(path.join(__dirname, '..', '.tmp-vempire-cli-'));
   try {
     fs.mkdirSync(path.join(dir, 'src'));
     fs.mkdirSync(path.join(dir, 'tests'));
     fs.writeFileSync(path.join(dir, 'src', 'bad.js'), 'function run(x) { return eval(x); }\nmodule.exports = { run };\n');
-    fs.writeFileSync(path.join(dir, 'tests', 'bad.test.js'), '// placeholder\n');
+    fs.writeFileSync(path.join(dir, 'tests', 'placeholder.txt'), '// placeholder\n');
     fs.writeFileSync(path.join(dir, 'CODEOWNERS'), 'src/ @alice\n');
     const run = (argv) => {
       const lines = [];
