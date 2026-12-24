@@ -4,6 +4,8 @@ All notable changes to Vempire Bot are documented here.
 
 ## [0.7.0] - Unreleased
 
+- Daily duties lane (`src/duties.js`): duty ceilings in config (stale nudges 2/day with 30-day per-item cooldown, CI-red issues 1/day, genuine reviews 2/day, external contribution PRs 12/day ceiling — never quotas), merge credit with next-issue suggestion, and a self-fix PR lane for the bot's own repository (tests-green plan only, duplicate-guarded by branch, never automerge). 258 tests.
+
 Developer tooling release (local/CI only; bot behaviour unchanged). The
 `v0.7.0` tag is not published yet — until it is, pin the previous release
 in your caller workflow.

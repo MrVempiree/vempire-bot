@@ -71,18 +71,23 @@ function welcomePrComment({ author, firstTime }) {
   return lines.join('\n');
 }
 
-function mergeThanksComment({ author }) {
-  return [
+function mergeThanksComment({ author, nextIssue }) {
+  const lines = [
     marker('merge-thanks', 'pr'),
-    `🎉 Merged — thank you, @${author}! Your contribution is now part of the project.`,
+    `🎉 Merged — thank you, @${author}! Your contribution is now part of the project and credited in the history.`,
     '',
-    '<sub>Posted by Vempire Bot.</sub>',
-  ].join('\n');
+  ];
+  if (nextIssue && nextIssue.number) {
+    const title = String(nextIssue.title || '').replace(/@/g, '@\u200b').slice(0, 120);
+    lines.push(`Looking for a next one? #${nextIssue.number}${title ? ` — ${title}` : ''} is open and unassigned.`, '');
+  }
+  lines.push('<sub>Posted by Vempire Bot.</sub>');
+  return lines.join('\n');
 }
 
-function staleComment({ days, kind }) {
+function staleComment({ days, kind, date }) {
   return [
-    marker('stale', kind),
+    marker('stale', date || kind),
     `⏳ Friendly nudge: this ${kind} has had no activity for about ${days} days.`,
     '',
     'Is it still relevant? A short update, a rebase, or closing it if it is no longer needed all help keep the tracker healthy. Nothing will be closed automatically by this bot.',

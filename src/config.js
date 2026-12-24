@@ -24,6 +24,7 @@ const DEFAULT_CONFIG = Object.freeze({
     quality: true,
     aiIssue: true,
     aiReview: true,
+    selfFixPrs: true,
   }),
   thresholds: Object.freeze({
     staleDays: 30,
@@ -32,6 +33,13 @@ const DEFAULT_CONFIG = Object.freeze({
     maxSweepItems: 50,
     aiConfidence: 0.75,
     maxDiffChars: 60000,
+    // Daily duty ceilings (never quotas): stale nudges, CI-red issues,
+    // genuine reviews, and external contribution PRs per day.
+    maxStaleNudgesPerDay: 2,
+    staleNudgeCooldownDays: 30,
+    maxCiIssuesPerDay: 1,
+    maxGenuineReviewsPerDay: 2,
+    maxContributionPrsPerDay: 12,
   }),
   labels: Object.freeze({
     sizePrefix: 'size/',
@@ -115,6 +123,11 @@ function normalizeConfig(input) {
     maxSweepItems: Math.round(clampNumber(rawThresholds.maxSweepItems, 1, 200, DEFAULT_CONFIG.thresholds.maxSweepItems, warnings, 'thresholds.maxSweepItems')),
     aiConfidence: clampNumber(rawThresholds.aiConfidence, 0, 1, DEFAULT_CONFIG.thresholds.aiConfidence, warnings, 'thresholds.aiConfidence'),
     maxDiffChars: Math.round(clampNumber(rawThresholds.maxDiffChars, 1000, 500000, DEFAULT_CONFIG.thresholds.maxDiffChars, warnings, 'thresholds.maxDiffChars')),
+    maxStaleNudgesPerDay: Math.round(clampNumber(rawThresholds.maxStaleNudgesPerDay, 0, 20, DEFAULT_CONFIG.thresholds.maxStaleNudgesPerDay, warnings, 'thresholds.maxStaleNudgesPerDay')),
+    staleNudgeCooldownDays: Math.round(clampNumber(rawThresholds.staleNudgeCooldownDays, 1, 365, DEFAULT_CONFIG.thresholds.staleNudgeCooldownDays, warnings, 'thresholds.staleNudgeCooldownDays')),
+    maxCiIssuesPerDay: Math.round(clampNumber(rawThresholds.maxCiIssuesPerDay, 0, 10, DEFAULT_CONFIG.thresholds.maxCiIssuesPerDay, warnings, 'thresholds.maxCiIssuesPerDay')),
+    maxGenuineReviewsPerDay: Math.round(clampNumber(rawThresholds.maxGenuineReviewsPerDay, 0, 20, DEFAULT_CONFIG.thresholds.maxGenuineReviewsPerDay, warnings, 'thresholds.maxGenuineReviewsPerDay')),
+    maxContributionPrsPerDay: Math.round(clampNumber(rawThresholds.maxContributionPrsPerDay, 0, 12, DEFAULT_CONFIG.thresholds.maxContributionPrsPerDay, warnings, 'thresholds.maxContributionPrsPerDay')),
   };
 
   const rawLabels = isPlainObject(raw.labels) ? raw.labels : {};

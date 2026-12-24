@@ -21,6 +21,7 @@ const { auditQuality } = require('./quality');
 const { buildContributionQuery, filterOpportunities, MAX_OPPORTUNITIES } = require('./contribute');
 const { prioritizeFiles, buildReviewPlan } = require('./review-plan');
 const { labelsForPaths } = require('./owners');
+const { dateKey, dailyCapAllows, staleNudgeDue, pickNextIssue, validateSelfFixPlan } = require('./duties');
 
 class RateLimiter {
   constructor(maxComments) {
@@ -144,6 +145,30 @@ class VempireBot {
     }
   }
 
+  async nextIssueSuggestion() {
+    const items = await this.github.listOpenIssues(this.config.thresholds.maxSweepItems).catch(() => []);
+    return pickNextIssue(items);
+  }
+
+  // Self-fix lane: open a PR in this repo only from a validated,
+  // tests-green plan. Duplicate-guarded by head branch; never automerge.
+  async openSelfFixPr(plan) {
+    if (!this.config.features.selfFixPrs) return { ok: false, errors: ['selfFixPrs disabled'] };
+    const check = validateSelfFixPlan(plan);
+    if (!check.ok) { this.record({ type: 'self-fix-rejected', errors: check.errors }); return check; }
+    const open = await this.github.listRecentPullRequests('open', this.config.thresholds.maxSweepItems).catch(() => []);
+    if ((open || []).some((pr) => pr && pr.head && pr.head.ref === plan.head)) {
+      this.record({ type: 'duplicate-skipped', kind: 'self-fix-pr', head: plan.head });
+      return { ok: false, errors: ['open PR already exists for this branch'] };
+    }
+    const created = await this.github.createPullRequest({
+      title: plan.title, head: plan.head, base: plan.base,
+      body: `${plan.body || ''}\n\nOpened by Vempire Bot self-fix lane. Tests passed before opening; a human merges. No automerge.`,
+    });
+    this.record({ type: 'self-fix-pr', head: plan.head, number: created && created.number });
+    return { ok: true, pr: created };
+  }
+
   async onPullRequest(payload) {
     const pr = payload.pull_request;
     if (!pr) return;
@@ -154,7 +179,7 @@ class VempireBot {
       if (pr.merged && features.mergeThanks) {
         const existing = await this.github.listComments(pr.number).catch(() => []);
         if (!comments.hasMarker(existing, 'merge-thanks', 'pr')) {
-          await this.postComment(pr.number, comments.mergeThanksComment({ author }), 'merge-thanks');
+          await this.postComment(pr.number, comments.mergeThanksComment({ author, nextIssue: await this.nextIssueSuggestion() }), 'merge-thanks');
         }
       }
       return;
@@ -695,8 +720,13 @@ class VempireBot {
       if (!isStale(item.updated_at, now, this.config.thresholds.staleDays)) continue;
       result.stale += 1;
       const kind = item.pull_request ? 'pull request' : 'issue';
+      if (!dailyCapAllows(result.reminded, this.config.thresholds.maxStaleNudgesPerDay)) {
+        result.capped = (result.capped || 0) + 1;
+        this.record({ type: 'stale-daily-cap', issue: item.number });
+        continue;
+      }
       const existing = await this.github.listComments(item.number).catch(() => []);
-      if (comments.hasAnyMarker(existing, 'stale')) {
+      if (!staleNudgeDue(existing, now, this.config.thresholds.staleNudgeCooldownDays)) {
         result.alreadyReminded += 1;
         this.record({ type: 'stale-already-reminded', issue: item.number });
         continue;
@@ -704,7 +734,7 @@ class VempireBot {
       const days = Math.floor((now.getTime() - Date.parse(item.updated_at)) / 86400000);
       const posted = await this.postComment(
         item.number,
-        comments.staleComment({ days, kind }),
+        comments.staleComment({ days, kind, date: dateKey(now) }),
         'stale',
       );
       if (posted) {
@@ -850,6 +880,7 @@ class VempireBot {
           if (!comments.hasMarker(existing, 'merge-thanks', 'pr')) {
             await this.postComment(pr.number, comments.mergeThanksComment({
               author: pr.user && pr.user.login ? pr.user.login : 'contributor',
+              nextIssue: pickNextIssue(openItems),
             }), 'merge-thanks');
           }
         } catch {

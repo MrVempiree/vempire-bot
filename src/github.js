@@ -283,6 +283,11 @@ class GitHubClient {
     return this.request('POST', this.repoPath(`/issues/${issueNumber}/labels`), { labels });
   }
 
+  // Open a PR in this same repository (self-fix lane). No automerge here.
+  createPullRequest({ title, head, base, body }) {
+    return this.request('POST', this.repoPath('/pulls'), { title, head, base, body: body || '' });
+  }
+
   getPullRequest(prNumber) {
     return this.request('GET', this.repoPath(`/pulls/${prNumber}`));
   }

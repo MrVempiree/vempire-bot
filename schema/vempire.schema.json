@@ -115,6 +115,10 @@
         "welcome": {
           "default": true,
           "type": "boolean"
+        },
+        "selfFixPrs": {
+          "default": true,
+          "type": "boolean"
         }
       },
       "type": "object"
@@ -207,6 +211,36 @@
           "default": 30,
           "maximum": 365,
           "minimum": 1,
+          "type": "number"
+        },
+        "maxStaleNudgesPerDay": {
+          "default": 2,
+          "maximum": 20,
+          "minimum": 0,
+          "type": "number"
+        },
+        "staleNudgeCooldownDays": {
+          "default": 30,
+          "maximum": 365,
+          "minimum": 1,
+          "type": "number"
+        },
+        "maxCiIssuesPerDay": {
+          "default": 1,
+          "maximum": 10,
+          "minimum": 0,
+          "type": "number"
+        },
+        "maxGenuineReviewsPerDay": {
+          "default": 2,
+          "maximum": 20,
+          "minimum": 0,
+          "type": "number"
+        },
+        "maxContributionPrsPerDay": {
+          "default": 12,
+          "maximum": 12,
+          "minimum": 0,
           "type": "number"
         }
       },
