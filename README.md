@@ -89,6 +89,21 @@ Honest next steps are tracked in [ROADMAP.md](ROADMAP.md).
 3. Create the labels you want the bot to use (for example `size/XS` … `size/XXL`, `stale`, `security`, `bug`). The bot never creates labels.
 4. First run: set `"dryRun": true` in `.vempire.json`, open a test issue/PR, and read the workflow log. Then set it back to `false`.
 
+The action step in that workflow is pinned to the latest release like this
+(copy the whole example file, not just this step — it also contains the
+triggers and the least-privilege permissions):
+
+```yaml
+- uses: MrVempiree/vempire-bot@v0.9.0
+  with:
+    config-path: .vempire.json
+```
+
+No server and no AI key are needed: the deterministic PR risk scan, issue
+triage, CI diagnosis and welcomes run on the default `GITHUB_TOKEN` alone.
+AI review is optional and stays off until you add the secret described
+below.
+
 Full steps: [INSTALL.md](INSTALL.md). Design notes: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Configuration (`.vempire.json`)
