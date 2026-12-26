@@ -2,6 +2,11 @@
 
 All notable changes to Vempire Bot are documented here.
 
+## [0.9.0] - 2026-12-26
+
+- Duties-lane planner (`dutiesLanePlan`): one 6-hour supervisor plan from live state — stale/CI-red/genuine-review/contribution ceilings remaining, fork-cleanup candidates (merged upstream PR only, no open PR, listing only), contributor code never executed.
+- Precision gates: `smartReviewDue` (30-minute smart review skips bot/draft/docs-only/tiny/already-reviewed-SHA PRs), `genuineReviewDue` (requested only, not own/bot/draft, cap 2/day), `ciRedIssueDue` (cap 1/day, same workflow+SHA dedupe). 263 tests.
+
 ## [0.8.0] - 2026-12-24
 
 - Daily duties lane (`src/duties.js`): duty ceilings in config (stale nudges 2/day with 30-day per-item cooldown, CI-red issues 1/day, genuine reviews 2/day, external contribution PRs 12/day ceiling — never quotas), merge credit with next-issue suggestion, and a self-fix PR lane for the bot's own repository (tests-green plan only, duplicate-guarded by branch, never automerge). 258 tests.

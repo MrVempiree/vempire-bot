@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dailyCapAllows, staleNudgeDue, pickNextIssue, validateSelfFixPlan } = require('../src/duties');
+const { dailyCapAllows, staleNudgeDue, pickNextIssue, validateSelfFixPlan, forkCleanupCandidates, ciRedIssueDue, genuineReviewDue, smartReviewDue, dutiesLanePlan } = require('../src/duties');
 const { normalizeConfig } = require('../src/config');
 const comments = require('../src/comments');
 const { VempireBot } = require('../src/bot');
@@ -61,4 +61,52 @@ test('self-fix plan validation and duplicate guard', async () => {
   const ok = await bot.openSelfFixPr({ testsPassed: true, head: 'vempire-fix/b', base: 'main', title: 'fix' });
   assert.equal(ok.ok, true);
   assert.equal(created, 1);
+});
+
+test('fork cleanup only merged PR forks without open PRs', () => {
+  const out = forkCleanupCandidates([
+    { repo: 'a', mergedPr: true, openPrs: 0 },
+    { repo: 'b', mergedPr: true, openPrs: 1 },
+    { repo: 'c', mergedPr: false, openPrs: 0 },
+  ]);
+  assert.deepEqual(out.map((x) => x.repo), ['a']);
+});
+
+test('ci-red issue cap and same sha dedupe', () => {
+  assert.equal(ciRedIssueDue({ countToday: 0, cap: 1, reportedKeys: [], key: 'CI@abc' }), true);
+  assert.equal(ciRedIssueDue({ countToday: 1, cap: 1, reportedKeys: [], key: 'CI@def' }), false);
+  assert.equal(ciRedIssueDue({ countToday: 0, cap: 1, reportedKeys: ['CI@abc'], key: 'CI@abc' }), false);
+});
+
+test('genuine review only requested, not own bot draft, under cap', () => {
+  const pr = { requested: true, author: 'dev', owner: 'MrVempiree' };
+  assert.equal(genuineReviewDue({ countToday: 0, cap: 2, pr }), true);
+  assert.equal(genuineReviewDue({ countToday: 2, cap: 2, pr }), false);
+  assert.equal(genuineReviewDue({ countToday: 0, cap: 2, pr: { ...pr, requested: false } }), false);
+  assert.equal(genuineReviewDue({ countToday: 0, cap: 2, pr: { ...pr, author: 'dependabot[bot]' } }), false);
+  assert.equal(genuineReviewDue({ countToday: 0, cap: 2, pr: { ...pr, author: 'MrVempiree' } }), false);
+  assert.equal(genuineReviewDue({ countToday: 0, cap: 2, pr: { ...pr, draft: true } }), false);
+});
+
+test('smart review precision gate skips docs tiny bot draft reviewed sha', () => {
+  const pr = { author: 'dev', headSha: 'abc' };
+  assert.equal(smartReviewDue({ pr, files: [{ filename: 'src/a.js', changes: 40 }], riskScore: 0 }), true);
+  assert.equal(smartReviewDue({ pr, files: [{ filename: 'README.md', changes: 40 }], riskScore: 0 }), false);
+  assert.equal(smartReviewDue({ pr, files: [{ filename: 'README.md', changes: 40 }], riskScore: 30 }), true);
+  assert.equal(smartReviewDue({ pr, files: [{ filename: 'src/a.js', changes: 2 }], riskScore: 0 }), false);
+  assert.equal(smartReviewDue({ pr, files: [{ filename: 'src/a.js', changes: 2 }], riskScore: 25 }), true);
+  assert.equal(smartReviewDue({ pr: { ...pr, author: 'x[bot]' }, files: [{ filename: 'src/a.js', changes: 40 }] }), false);
+  assert.equal(smartReviewDue({ pr, files: [{ filename: 'src/a.js', changes: 40 }], reviewedShas: ['abc'] }), false);
+  assert.equal(smartReviewDue({ pr: { ...pr, draft: true }, files: [{ filename: 'src/a.js', changes: 40 }] }), false);
+});
+
+test('duties lane plan respects caps and never executes contributor code', () => {
+  const { config } = normalizeConfig({});
+  const plan = dutiesLanePlan({ staleNudgesToday: 2, ciIssuesToday: 0, genuineReviewsToday: 1, contributionPrsToday: 3, forks: [{ repo: 'x', mergedPr: true }] }, config);
+  assert.equal(plan.staleNudgesAllowed, 0);
+  assert.equal(plan.ciIssuesAllowed, 1);
+  assert.equal(plan.genuineReviewsAllowed, 1);
+  assert.equal(plan.contributionPrsAllowed, 9);
+  assert.equal(plan.forkCleanup.length, 1);
+  assert.equal(plan.executeContributorCode, false);
 });

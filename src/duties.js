@@ -58,4 +58,63 @@ function validateSelfFixPlan(plan) {
   return { ok: errors.length === 0, errors };
 }
 
-module.exports = { dateKey, dailyCapAllows, staleNudgeDue, pickNextIssue, validateSelfFixPlan };
+// Fork-cleanup candidates: only forks whose upstream PR is merged and
+// which have no other open PR. Listing only — deletion stays a human /
+// supervisor action, never automatic here.
+function forkCleanupCandidates(forks) {
+  return (forks || []).filter((f) => f && f.mergedPr === true && !(f.openPrs > 0))
+    .map((f) => ({ repo: String(f.repo || ''), reason: 'upstream PR merged, no open PR' }))
+    .filter((f) => f.repo);
+}
+
+// CI-red issue gate: at most cap issues/day, never a second issue for
+// the same failing workflow+sha already reported today.
+function ciRedIssueDue({ countToday, cap, reportedKeys, key }) {
+  if (!dailyCapAllows(countToday, cap)) return false;
+  if (key && (reportedKeys || []).includes(key)) return false;
+  return true;
+}
+
+// Genuine review gate: only when review was requested, not own/bot/
+// draft PRs, and under the daily ceiling.
+function genuineReviewDue({ countToday, cap, pr }) {
+  if (!dailyCapAllows(countToday, cap)) return false;
+  if (!pr || pr.draft || pr.requested !== true) return false;
+  const author = String((pr.author && pr.author.login) || pr.author || '');
+  if (!author || /\[bot\]$/.test(author) || author === pr.owner) return false;
+  return true;
+}
+
+// 30-minute smart-review gate (precision first): review only PRs with
+// real code change or risk signal; skip bot, draft, docs-only, tiny
+// changes, and heads already reviewed at this SHA.
+function smartReviewDue({ pr, files, riskScore, reviewedShas }) {
+  if (!pr || pr.draft) return false;
+  const author = String((pr.author && pr.author.login) || pr.author || '');
+  if (!author || /\[bot\]$/.test(author)) return false;
+  if (pr.headSha && (reviewedShas || []).includes(pr.headSha)) return false;
+  const list = files || [];
+  if (list.length === 0) return false;
+  const docsOnly = list.every((f) => /\.(md|txt|rst)$/i.test(String(f.filename || f)));
+  if (docsOnly && !(riskScore > 0)) return false;
+  const changed = list.reduce((n, f) => n + (Number(f.changes) || 0), 0);
+  if (changed > 0 && changed < 5 && !(riskScore >= 20)) return false;
+  return true;
+}
+
+// One 6-hour duties-lane plan from live state + today's counts.
+// Caps are ceilings, never quotas.
+function dutiesLanePlan(state, config) {
+  const t = (config && config.thresholds) || {};
+  const s = state || {};
+  return {
+    staleNudgesAllowed: Math.max(0, (t.maxStaleNudgesPerDay ?? 2) - (s.staleNudgesToday || 0)),
+    ciIssuesAllowed: Math.max(0, (t.maxCiIssuesPerDay ?? 1) - (s.ciIssuesToday || 0)),
+    genuineReviewsAllowed: Math.max(0, (t.maxGenuineReviewsPerDay ?? 2) - (s.genuineReviewsToday || 0)),
+    contributionPrsAllowed: Math.max(0, (t.maxContributionPrsPerDay ?? 12) - (s.contributionPrsToday || 0)),
+    forkCleanup: forkCleanupCandidates(s.forks),
+    executeContributorCode: false,
+  };
+}
+
+module.exports = { dateKey, dailyCapAllows, staleNudgeDue, pickNextIssue, validateSelfFixPlan, forkCleanupCandidates, ciRedIssueDue, genuineReviewDue, smartReviewDue, dutiesLanePlan };

@@ -2,7 +2,7 @@
 
 ## 1. Add the caller workflow
 
-Copy `examples/caller-workflow.yml` from this repository to `.github/workflows/vempire-bot.yml` in **your** repository. It pins `MrVempiree/vempire-bot@v0.8.0`. It subscribes to issue, issue-comment, pull-request, workflow-run, and a 30-minute schedule sweep (backfills missed welcomes/labels/merge thanks, plus stale reminders) with least-privilege permissions:
+Copy `examples/caller-workflow.yml` from this repository to `.github/workflows/vempire-bot.yml` in **your** repository. It pins `MrVempiree/vempire-bot@v0.9.0`. It subscribes to issue, issue-comment, pull-request, workflow-run, and a 30-minute schedule sweep (backfills missed welcomes/labels/merge thanks, plus stale reminders) with least-privilege permissions:
 
 ```yaml
 permissions:
